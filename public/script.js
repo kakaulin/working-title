@@ -1,4 +1,4 @@
-const API_BASE = 'https://d5dadoivk9ja0rq8oqsg.xxg4zr82.apigw.yandexcloud.net';
+const API_BASE = window.API_BASE_URL;
 
 const grid = document.getElementById('plays');
 const statusEl = document.getElementById('status');

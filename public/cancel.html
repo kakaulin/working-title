@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Отмена брони — Рабочее название</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="index.html">Рабочее название</a>
+  </header>
+
+  <main>
+    <h1>Отмена брони</h1>
+    <p id="status" class="status">Проверяем токен…</p>
+    <p><a class="back" href="index.html">← К афише</a></p>
+  </main>
+
+  <footer class="site-footer">Театр «Рабочее название»</footer>
+
+  <script src="config.js"></script>
+  <script>
+    const token = new URLSearchParams(location.search).get('token');
+    const statusEl = document.getElementById('status');
+
+    async function cancel() {
+      if (!token) {
+        statusEl.textContent = 'Ссылка не содержит токен отмены.';
+        return;
+      }
+
+      try {
+        const response = await fetch(`${window.API_BASE_URL}/cancel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token }),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data.message || `HTTP ${response.status}`);
+        }
+        statusEl.textContent = 'Бронь отменена. Жаль, что не увидимся!';
+      } catch (error) {
+        statusEl.textContent = `Не удалось отменить бронь: ${error.message}`;
+      }
+    }
+
+    cancel();
+  </script>
+</body>
+</html>

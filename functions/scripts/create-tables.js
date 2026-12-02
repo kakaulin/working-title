@@ -63,6 +63,7 @@ const STATEMENTS = [
         cancel_token Utf8,
         otp_code_hash Utf8,
         otp_expires_at Timestamp,
+        otp_attempts Int32 DEFAULT 0,
         session_id Utf8,
         created_at Timestamp,
         updated_at Timestamp,

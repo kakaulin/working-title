@@ -21,7 +21,7 @@ const UPDATE_BOOKING = `
   DECLARE $email AS Utf8;
 
   UPDATE bookings
-  SET otp_code_hash = $hash, otp_expires_at = $expires,
+  SET otp_code_hash = $hash, otp_expires_at = $expires, otp_attempts = 0,
       first_name = $first_name, last_name = $last_name, email = $email, updated_at = $now
   WHERE id = $id;
 `;

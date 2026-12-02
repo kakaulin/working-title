@@ -3,11 +3,28 @@ const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
 
 const MAX_CONFIRMED_PER_PLAY = 3;
+const MAX_OTP_ATTEMPTS = 3;
 const EPOCH = new Date(0);
 
 const SELECT_BOOKING = `
   DECLARE $id AS Utf8;
-  SELECT play_id, status, email, otp_code_hash, otp_expires_at FROM bookings WHERE id = $id;
+  SELECT play_id, status, email, otp_code_hash, otp_expires_at, otp_attempts FROM bookings WHERE id = $id;
+`;
+
+const REGISTER_ATTEMPT = `
+  DECLARE $id AS Utf8;
+  DECLARE $attempts AS Int32;
+  UPDATE bookings SET otp_attempts = $attempts WHERE id = $id;
+`;
+
+const RESET_OTP = `
+  DECLARE $id AS Utf8;
+  DECLARE $attempts AS Int32;
+  DECLARE $empty AS Utf8;
+  DECLARE $epoch AS Timestamp;
+  UPDATE bookings
+  SET otp_attempts = $attempts, otp_code_hash = $empty, otp_expires_at = $epoch
+  WHERE id = $id;
 `;
 
 const COUNT_CONFIRMED = `
@@ -73,7 +90,35 @@ async function confirmBookings(session, input, now) {
       return failure(410, 'OTP_EXPIRED', 'Срок действия кода истёк, запросите новый');
     }
     if (booking.otpCodeHash !== otpHash(input.otp_code)) {
-      return failure(400, 'OTP_INVALID', 'Неверный код подтверждения');
+      const attempts = Number(booking.otpAttempts || 0) + 1;
+
+      // Третья неудачная попытка сжигает код: перебор 6 цифр больше не имеет смысла.
+      if (attempts >= MAX_OTP_ATTEMPTS) {
+        await (
+          await session.execute({
+            text: RESET_OTP,
+            parameters: {
+              $id: TypedValues.utf8(bookingId),
+              $attempts: TypedValues.int32(attempts),
+              $empty: TypedValues.utf8(''),
+              $epoch: TypedValues.timestamp(EPOCH),
+            },
+          })
+        ).opFinished;
+        return failure(400, 'OTP_ATTEMPTS_EXCEEDED', 'Превышено количество попыток, запросите новый код');
+      }
+
+      await (
+        await session.execute({
+          text: REGISTER_ATTEMPT,
+          parameters: { $id: TypedValues.utf8(bookingId), $attempts: TypedValues.int32(attempts) },
+        })
+      ).opFinished;
+      return failure(
+        400,
+        'OTP_INVALID',
+        `Неверный код подтверждения. Осталось попыток: ${MAX_OTP_ATTEMPTS - attempts}`
+      );
     }
 
     bookings.push(booking);
