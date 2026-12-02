@@ -6,6 +6,7 @@ const WINDOW_START_HOURS = 23;
 const WINDOW_END_HOURS = 24;
 
 // Напоминание уходит за сутки: окно [now+23ч, now+24ч) при запуске раз в час ловит каждую бронь один раз.
+// reminder_sent_at защищает от повторной отправки при ретраях триггера.
 const SELECT_REMINDERS = `
   DECLARE $from AS Timestamp;
   DECLARE $to AS Timestamp;
@@ -20,8 +21,14 @@ const SELECT_REMINDERS = `
   JOIN plays AS p ON b.play_id = p.id
   LEFT JOIN chairs AS c ON b.chair_id = c.id
   WHERE b.status = 'CONFIRMED'
+    AND b.reminder_sent_at IS NULL
     AND p.start_time_utc >= $from
     AND p.start_time_utc < $to;
+`;
+
+const MARK_SENT = `
+  DECLARE $id AS Utf8;
+  UPDATE bookings SET reminder_sent_at = CurrentUtcTimestamp() WHERE id = $id;
 `;
 
 let transport;
@@ -54,6 +61,8 @@ module.exports.handler = async (event, context) => {
           subject: 'Напоминание о спектакле',
           text: buildText(reminder),
         });
+        // Помечаем только после успешной отправки: при сбое SMTP повтор будет на следующем запуске.
+        await run(driver, MARK_SENT, { $id: TypedValues.utf8(reminder.bookingId) });
         sent += 1;
       } catch (error) {
         console.error(`reminder failed for booking ${reminder.bookingId}:`, error);
@@ -110,4 +119,13 @@ async function readRows(result) {
 
 function respond(statusCode, payload) {
   return { statusCode, body: JSON.stringify(payload) };
+}
+
+async function run(driver, text, parameters) {
+  return driver.queryClient.do({
+    fn: async (session) => {
+      const result = await session.execute({ text, parameters });
+      await result.opFinished;
+    },
+  });
 }

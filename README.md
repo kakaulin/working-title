@@ -76,14 +76,34 @@ yc serverless api-gateway update --name theatre-api --spec ../api-gateway.yaml
 
 После деплоя новой версии функции **обязательно** обновляйте API Gateway: шлюз фиксирует версию `$latest` на момент обновления спеки.
 
-Переменные окружения функций: `YDB_*`, `OTP_SECRET` (book, confirm), `SMTP_*` (book, reminder), `SITE_URL` (reminder), `ADMIN_PASSWORD` и `JWT_SECRET` (admin-*).
+Переменные окружения функций:
+
+| Переменная | Функции | Назначение |
+|---|---|---|
+| `YDB_ENDPOINT`, `YDB_DATABASE` | все | подключение к базе |
+| `YDB_METADATA_CREDENTIALS=1` | в облаке | токен сервисного аккаунта из метаданных |
+| `YDB_ACCESS_TOKEN_CREDENTIALS` | локально | IAM-токен для запуска скриптов с машины |
+| `OTP_SECRET` | book, confirm | HMAC-секрет для хэша OTP |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | book, reminder | отправка писем через Postbox (`SMTP_HOST=postbox.cloud.yandex.net`, 465, SSL) |
+| `SITE_URL` | reminder | базовый адрес сайта для ссылки отмены, например `https://kakaulin.github.io/working-title`. Из него собирается `${SITE_URL}/cancel.html?token=…` — если сайт переедет, поменяйте значение, иначе письма будут вести на старый домен |
+| `ADMIN_PASSWORD`, `JWT_SECRET` | admin-auth, admin-api | вход в админку и подпись JWT |
 
 ## Расписание
 
 - `cleanup` — таймер каждые 5 минут, отменяет просроченные холды.
 - `reminder` — таймер каждый час, письма о спектаклях через 23–24 часа, со ссылкой на отмену.
+  Повторная отправка исключена колонкой `bookings.reminder_sent_at`: она ставится после успешной отправки,
+  а при ошибке SMTP остаётся пустой, чтобы следующая попытка отправила письмо.
 
 ## GitHub Pages
 
-Actions-workflow `.github/workflows/deploy.yml` публикует `public/` при пуше в `main`.
-В настройках репозитория: **Settings → Pages → Source: GitHub Actions**.
+Workflow `.github/workflows/deploy.yml` публикует содержимое `public/` при пуше в `main`.
+
+Один раз включите Pages, иначе action упадёт с `Get Pages site failed`:
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Если workflow уже запускался и упал — **Actions → Deploy frontend to GitHub Pages → Re-run all jobs**
+   (или сделайте любой пуш в `main`).
+
+Сайт проекта будет на `https://<user>.github.io/<repo>/` — этот адрес должен совпадать с `SITE_URL` у функции `reminder`.
+Адрес API для фронтенда задаётся только в `public/config.js`.
