@@ -1,7 +1,7 @@
 # Собирает плоские zip-архивы для Cloud Functions: в корне index.js, db.js, package.json, node_modules.
 # Использование: .\deploy.ps1   (или -Functions hold,cleanup -OutDir D:\build)
 param(
-    [string[]]$Functions = @('hold', 'cleanup', 'plays'),
+    [string[]]$Functions = @('hold', 'cleanup', 'plays', 'book', 'confirm', 'cancel'),
     [string]$OutDir = (Join-Path $PSScriptRoot '.build')
 )
 

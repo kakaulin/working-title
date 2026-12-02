@@ -61,6 +61,101 @@ paths:
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
+  /book:
+    post:
+      operationId: book
+      summary: Отправить OTP-код на email для выбранных холдов
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookRequest"
+      responses:
+        "200":
+          description: Код отправлен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookResponse"
+        "400":
+          description: Неверные данные
+        "404":
+          description: Бронь не найдена
+        "409":
+          description: Бронь не в статусе HELD
+        "410":
+          description: Время холда истекло
+        "500":
+          description: Ошибка отправки письма или внутренняя ошибка
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4ea3e863umpmf9ro52s"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /confirm:
+    post:
+      operationId: confirm
+      summary: Подтвердить брони по OTP-коду
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmRequest"
+      responses:
+        "200":
+          description: Брони подтверждены
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfirmResponse"
+        "400":
+          description: Неверный код, email или превышен лимит мест
+        "404":
+          description: Бронь не найдена
+        "409":
+          description: Бронь не в статусе HELD
+        "410":
+          description: Срок действия кода истёк
+        "500":
+          description: Внутренняя ошибка
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4eo39ptscejjbf9log6"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /cancel:
+    post:
+      operationId: cancel
+      summary: Отменить бронь по токену
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+      responses:
+        "200":
+          description: Бронь отменена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelResponse"
+        "400":
+          description: Токен не передан
+        "404":
+          description: Бронь не найдена
+        "500":
+          description: Внутренняя ошибка
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4ejpq1qu5jeecp0s1l6"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
   /hold:
     post:
       operationId: hold
@@ -176,3 +271,65 @@ components:
         hold_expires_at:
           type: string
           format: date-time
+    BookRequest:
+      type: object
+      required: [booking_ids, first_name, last_name, email]
+      properties:
+        booking_ids:
+          type: array
+          items:
+            type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+          format: email
+    BookResponse:
+      type: object
+      properties:
+        sent:
+          type: boolean
+        otp_expires_at:
+          type: string
+          format: date-time
+    ConfirmRequest:
+      type: object
+      required: [booking_ids, email, otp_code]
+      properties:
+        booking_ids:
+          type: array
+          items:
+            type: string
+        email:
+          type: string
+          format: email
+        otp_code:
+          type: string
+          pattern: "\\d{6}"
+    ConfirmResponse:
+      type: object
+      properties:
+        bookings:
+          type: array
+          items:
+            type: object
+            properties:
+              booking_id:
+                type: string
+              cancel_token:
+                type: string
+    CancelRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    CancelResponse:
+      type: object
+      properties:
+        booking_id:
+          type: string
+        cancelled:
+          type: boolean

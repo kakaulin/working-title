@@ -44,7 +44,18 @@
     <section class="booking" aria-labelledby="booking-title">
       <h2 id="booking-title">Бронирование</h2>
 
-      <form id="booking-form" novalidate>
+      <!-- Шаг 1: выбор мест и холд на 10 минут -->
+      <div id="step-hold" class="booking__step">
+        <div class="booking__summary">
+          <span id="selection-counter" class="counter">Выбрано: <strong>0</strong> из 3</span>
+          <button id="hold-button" class="btn-primary" type="button" disabled>
+            Забронировать выбранные места
+          </button>
+        </div>
+      </div>
+
+      <!-- Шаг 2: контакты и отправка OTP -->
+      <form id="book-form" class="booking__step" hidden>
         <div class="booking__grid">
           <div class="field">
             <label for="first-name">Имя</label>
@@ -59,17 +70,35 @@
             <input id="email" name="email" type="email" autocomplete="email" required>
           </div>
         </div>
-
         <div class="booking__summary">
-          <span id="selection-counter" class="counter">Выбрано: <strong>0</strong> из 3</span>
-          <button id="book-button" class="btn-primary" type="submit" disabled>
-            Забронировать выбранные места
-          </button>
+          <span class="counter">Шаг 2 из 3: получите код на почту</span>
+          <button id="book-button" class="btn-primary" type="submit">Получить код по почте</button>
         </div>
-
-        <p id="hold-timer" class="timer" hidden></p>
-        <p id="alert" class="alert" role="status" aria-live="polite" hidden></p>
       </form>
+
+      <!-- Шаг 3: ввод OTP -->
+      <form id="confirm-form" class="booking__step" hidden>
+        <div class="booking__grid">
+          <div class="field">
+            <label for="otp-code">Код из письма</label>
+            <input id="otp-code" name="otp_code" type="text" inputmode="numeric" pattern="\d{6}"
+                   maxlength="6" autocomplete="one-time-code" placeholder="123456" required>
+          </div>
+        </div>
+        <div class="booking__summary">
+          <span class="counter">Шаг 3 из 3: подтвердите бронь</span>
+          <button id="confirm-button" class="btn-primary" type="submit">Подтвердить бронь</button>
+        </div>
+      </form>
+
+      <!-- Готово -->
+      <div id="done-block" class="booking__step" hidden>
+        <p><strong>Бронь подтверждена!</strong> Ждём вас в театре.</p>
+        <button id="cancel-button" class="btn-primary" type="button">Отменить бронь</button>
+      </div>
+
+      <p id="hold-timer" class="timer" hidden></p>
+      <p id="alert" class="alert" role="status" aria-live="polite" hidden></p>
     </section>
   </main>
 
@@ -78,8 +107,14 @@
   <script>
     const API_BASE = 'https://d5dadoivk9ja0rq8oqsg.xxg4zr82.apigw.yandexcloud.net';
     const MAX_SEATS = 3;
-    const HOLD_MINUTES = 10;
     const SVG_NS = 'http://www.w3.org/2000/svg';
+    const STORAGE = {
+      holds: 'wt-holds',
+      expiresAt: 'wt-hold-expires-at',
+      draft: 'wt-booking-draft',
+      tokens: 'wt-cancel-tokens',
+      session: 'wt-session-id',
+    };
 
     const playId = new URLSearchParams(location.search).get('id');
 
@@ -94,8 +129,14 @@
       counter: document.getElementById('selection-counter'),
       timer: document.getElementById('hold-timer'),
       alert: document.getElementById('alert'),
-      form: document.getElementById('booking-form'),
-      button: document.getElementById('book-button'),
+      stepHold: document.getElementById('step-hold'),
+      bookForm: document.getElementById('book-form'),
+      confirmForm: document.getElementById('confirm-form'),
+      doneBlock: document.getElementById('done-block'),
+      holdButton: document.getElementById('hold-button'),
+      bookButton: document.getElementById('book-button'),
+      confirmButton: document.getElementById('confirm-button'),
+      cancelButton: document.getElementById('cancel-button'),
     };
 
     const state = {
@@ -103,6 +144,9 @@
       chairs: [],
       taken: new Set(),
       selected: new Set(),
+      holds: [],
+      cancelTokens: [],
+      email: '',
       countdownId: null,
     };
 
@@ -112,6 +156,19 @@
 
     async function fetchPlay() {
       const response = await fetch(`${API_BASE}/plays/${encodeURIComponent(playId)}`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    async function postJson(route, payload) {
+      const response = await fetch(`${API_BASE}${route}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(data.message || `HTTP ${response.status}`);
@@ -223,7 +280,7 @@
     function updateSelection() {
       const count = state.selected.size;
       elements.counter.innerHTML = `Выбрано: <strong>${count}</strong> из ${MAX_SEATS}`;
-      elements.button.disabled = count === 0;
+      elements.holdButton.disabled = count === 0 || state.holds.length > 0;
     }
 
     function repaintSeat(chairId) {
@@ -234,7 +291,7 @@
     }
 
     function toggleChair(chairId) {
-      if (state.taken.has(chairId)) {
+      if (state.taken.has(chairId) || state.holds.length > 0) {
         return;
       }
 
@@ -276,18 +333,43 @@
       elements.alert.hidden = false;
     }
 
-    function hideAlert() {
-      elements.alert.hidden = true;
-    }
-
     function getSessionId() {
-      const stored = localStorage.getItem('wt-session-id');
+      const stored = localStorage.getItem(STORAGE.session);
       if (stored) {
         return stored;
       }
       const generated = crypto.randomUUID();
-      localStorage.setItem('wt-session-id', generated);
+      localStorage.setItem(STORAGE.session, generated);
       return generated;
+    }
+
+    function getHolds() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE.holds) || '[]');
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveHolds(ids, expiresAt) {
+      state.holds = ids;
+      localStorage.setItem(STORAGE.holds, JSON.stringify(ids));
+      if (expiresAt) {
+        localStorage.setItem(STORAGE.expiresAt, String(expiresAt));
+      }
+    }
+
+    function clearHolds() {
+      state.holds = [];
+      localStorage.removeItem(STORAGE.holds);
+      localStorage.removeItem(STORAGE.expiresAt);
+    }
+
+    function showStep(step) {
+      elements.stepHold.hidden = step !== 'hold';
+      elements.bookForm.hidden = step !== 'book';
+      elements.confirmForm.hidden = step !== 'confirm';
+      elements.doneBlock.hidden = step !== 'done';
     }
 
     function startCountdown(expiresAt) {
@@ -299,6 +381,8 @@
         if (left === 0) {
           clearInterval(state.countdownId);
           elements.timer.hidden = true;
+          clearHolds();
+          showStep('hold');
           showAlert('Время удержания истекло. Выберите места заново.', 'error');
           state.selected.clear();
           updateSelection();
@@ -315,69 +399,174 @@
       state.countdownId = setInterval(tick, 1000);
     }
 
-    elements.form.addEventListener('submit', async (event) => {
-      event.preventDefault();
+    function restoreHolds() {
+      const ids = getHolds();
+      const expiresAt = Number(localStorage.getItem(STORAGE.expiresAt) || 0);
+      const draft = localStorage.getItem(STORAGE.draft);
 
-      const draft = {
-        first_name: elements.form.first_name.value.trim(),
-        last_name: elements.form.last_name.value.trim(),
-        email: elements.form.email.value.trim(),
-      };
-
-      if (!draft.first_name || !draft.last_name || !draft.email) {
-        showAlert('Заполните имя, фамилию и email', 'error');
-        return;
+      if (draft) {
+        try {
+          const saved = JSON.parse(draft);
+          elements.bookForm.first_name.value = saved.first_name || '';
+          elements.bookForm.last_name.value = saved.last_name || '';
+          elements.bookForm.email.value = saved.email || '';
+          state.email = saved.email || '';
+        } catch (error) {
+          /* испорченный черновик просто игнорируем */
+        }
       }
+
+      if (ids.length > 0 && expiresAt > Date.now()) {
+        state.holds = ids;
+        showStep('book');
+        startCountdown(expiresAt);
+        showAlert('Места удерживаются. Получите код на почту, чтобы подтвердить бронь.', 'success');
+      }
+    }
+
+    // Шаг 1: холд выбранных мест
+    elements.holdButton.addEventListener('click', async () => {
       if (state.selected.size === 0) {
         showAlert('Выберите хотя бы одно место', 'error');
         return;
       }
 
-      // Пригодится на следующем шаге: бронь и ввод OTP.
-      localStorage.setItem('wt-booking-draft', JSON.stringify({ ...draft, play_id: playId }));
-
       const sessionId = getSessionId();
       const chairIds = [...state.selected];
       const holds = [];
 
-      elements.button.disabled = true;
+      elements.holdButton.disabled = true;
       showAlert('Удерживаем места…', null);
 
       try {
         for (const chairId of chairIds) {
-          const response = await fetch(`${API_BASE}/hold`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ play_id: playId, chair_id: chairId, session_id: sessionId }),
+          const hold = await postJson('/hold', {
+            play_id: playId,
+            chair_id: chairId,
+            session_id: sessionId,
           });
-          const data = await response.json().catch(() => ({}));
-
-          if (!response.ok) {
-            throw new Error(data.message || `HTTP ${response.status}`);
-          }
-          holds.push(data);
+          holds.push(hold);
         }
 
-        localStorage.setItem('wt-holds', JSON.stringify(holds.map((hold) => hold.booking_id)));
-
         const expiresAt = Math.min(...holds.map((hold) => new Date(hold.hold_expires_at).getTime()));
-        startCountdown(expiresAt);
-
-        showAlert('Места удерживаются 10 минут. Пожалуйста, подтвердите бронь', 'success');
+        saveHolds(holds.map((hold) => hold.booking_id), expiresAt);
         state.selected.clear();
         updateSelection();
+
+        showStep('book');
+        startCountdown(expiresAt);
+        showAlert('Места удерживаются 10 минут. Укажите контакты и получите код.', 'success');
         await loadPlay({ quiet: true });
       } catch (error) {
         showAlert(`Не удалось забронировать: ${error.message}. Схема зала обновлена.`, 'error');
         state.selected.clear();
         updateSelection();
         await loadPlay({ quiet: true });
-      } finally {
-        elements.button.disabled = state.selected.size === 0;
       }
     });
 
-    loadPlay();
+    // Шаг 2: отправка OTP
+    elements.bookForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const draft = {
+        first_name: elements.bookForm.first_name.value.trim(),
+        last_name: elements.bookForm.last_name.value.trim(),
+        email: elements.bookForm.email.value.trim().toLowerCase(),
+      };
+
+      if (!draft.first_name || !draft.last_name || !draft.email) {
+        showAlert('Заполните имя, фамилию и email', 'error');
+        return;
+      }
+
+      elements.bookButton.disabled = true;
+      showAlert('Отправляем код…', null);
+
+      try {
+        await postJson('/book', { booking_ids: state.holds, ...draft });
+
+        state.email = draft.email;
+        localStorage.setItem(STORAGE.draft, JSON.stringify({ ...draft, play_id: playId }));
+
+        showStep('confirm');
+        showAlert(`Код отправлен на ${draft.email}. Он действует 15 минут.`, 'success');
+        document.getElementById('otp-code').focus();
+      } catch (error) {
+        showAlert(`Не удалось отправить код: ${error.message}`, 'error');
+        await loadPlay({ quiet: true });
+      } finally {
+        elements.bookButton.disabled = false;
+      }
+    });
+
+    // Шаг 3: подтверждение брони
+    elements.confirmForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const code = elements.confirmForm.otp_code.value.trim();
+      if (!/^\d{6}$/.test(code)) {
+        showAlert('Код должен состоять из 6 цифр', 'error');
+        return;
+      }
+
+      elements.confirmButton.disabled = true;
+      showAlert('Проверяем код…', null);
+
+      try {
+        const result = await postJson('/confirm', {
+          booking_ids: state.holds,
+          email: state.email,
+          otp_code: code,
+        });
+
+        state.cancelTokens = result.bookings.map((booking) => booking.cancel_token).filter(Boolean);
+        localStorage.setItem(STORAGE.tokens, JSON.stringify(state.cancelTokens));
+
+        clearInterval(state.countdownId);
+        elements.timer.hidden = true;
+        clearHolds();
+
+        showStep('done');
+        showAlert('Бронь подтверждена!', 'success');
+        await loadPlay({ quiet: true });
+      } catch (error) {
+        showAlert(`Не удалось подтвердить бронь: ${error.message}`, 'error');
+        await loadPlay({ quiet: true });
+      } finally {
+        elements.confirmButton.disabled = false;
+      }
+    });
+
+    // Отмена подтверждённой брони
+    elements.cancelButton.addEventListener('click', async () => {
+      if (state.cancelTokens.length === 0) {
+        showAlert('Нет данных для отмены', 'error');
+        return;
+      }
+
+      elements.cancelButton.disabled = true;
+      showAlert('Отменяем бронь…', null);
+
+      try {
+        for (const token of state.cancelTokens) {
+          await postJson('/cancel', { token });
+        }
+
+        state.cancelTokens = [];
+        localStorage.removeItem(STORAGE.tokens);
+
+        showStep('hold');
+        showAlert('Бронь отменена.', 'success');
+        await loadPlay({ quiet: true });
+      } catch (error) {
+        showAlert(`Не удалось отменить бронь: ${error.message}`, 'error');
+      } finally {
+        elements.cancelButton.disabled = false;
+      }
+    });
+
+    loadPlay().then(restoreHolds);
   </script>
 </body>
 </html>
