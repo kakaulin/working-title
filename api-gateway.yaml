@@ -1,0 +1,91 @@
+openapi: 3.0.0
+info:
+  title: working-title API
+  version: 1.0.0
+  description: API сайта театра «Рабочее название»
+
+x-yc-apigateway:
+  # Префлайт-запросы браузера обрабатывает сам шлюз, функции их не получают.
+  cors:
+    origin: "*"
+    methods: [GET, POST, OPTIONS]
+    allowedHeaders: [Content-Type, Authorization]
+
+paths:
+  /hold:
+    post:
+      operationId: hold
+      summary: Создать временный холд места на 10 минут
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldRequest"
+      responses:
+        "200":
+          description: Холд создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldResponse"
+        "400":
+          description: Спектакль начался или ещё не открыт, лимит мест, чужой зал
+        "404":
+          description: Спектакль или место не найдены
+        "409":
+          description: Место уже занято или конфликт транзакций
+        "500":
+          description: Внутренняя ошибка
+      x-yc-apigateway-integration:
+        # Осталось подставить ID функции после её создания в консоли.
+        type: cloud_functions
+        function_id: "<ID функции hold>"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /cleanup:
+    post:
+      operationId: cleanup
+      summary: Отменить просроченные холды (тестовый эндпоинт, в продакшене — по таймеру)
+      responses:
+        "200":
+          description: Сколько холдов отменено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupResponse"
+        "500":
+          description: Внутренняя ошибка
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "<ID функции cleanup>"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+components:
+  schemas:
+    HoldRequest:
+      type: object
+      required: [play_id, chair_id, session_id]
+      properties:
+        play_id:
+          type: string
+        chair_id:
+          type: string
+        session_id:
+          type: string
+    HoldResponse:
+      type: object
+      properties:
+        booking_id:
+          type: string
+          format: uuid
+        hold_expires_at:
+          type: string
+          format: date-time
+    CleanupResponse:
+      type: object
+      properties:
+        cancelled_count:
+          type: integer

@@ -1,20 +1,19 @@
-const { TypedValues, StatusCode, YdbError } = require('ydb-sdk');
+const { StatusCode, YdbError, TypedValues } = require('ydb-sdk');
 const { v4: uuidv4 } = require('uuid');
 const { getDriver } = require('../db');
 
 const HOLD_MINUTES = 10;
 const BOOKING_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_SEATS_PER_SESSION = 3;
-const MAX_ATTEMPTS = 3;
 
 const SELECT_PLAY = `
   DECLARE $play_id AS Utf8;
-  SELECT start_time_utc FROM plays WHERE id = $play_id;
+  SELECT hall_id, start_time_utc FROM plays WHERE id = $play_id;
 `;
 
 const SELECT_CHAIR = `
   DECLARE $chair_id AS Utf8;
-  SELECT is_deleted FROM chairs WHERE id = $chair_id;
+  SELECT hall_id, is_deleted FROM chairs WHERE id = $chair_id;
 `;
 
 const COUNT_SESSION_BOOKINGS = `
@@ -59,9 +58,18 @@ module.exports.handler = async (event, context) => {
   try {
     const input = parseInput(event);
     const driver = await getDriver();
-    const booking = await runInTransaction(driver, (session) => createHold(session, input));
 
-    return respond(200, booking);
+    // doTx даёт сериализуемую транзакцию и повторяет её при конфликтах.
+    // Бизнес-ошибки возвращаются значением, чтобы не бросать исключение внутри открытой транзакции.
+    const outcome = await driver.queryClient.doTx({ fn: (session) => createHold(session, input) });
+
+    if (outcome.error) {
+      return respond(outcome.error.statusCode, {
+        code: outcome.error.code,
+        message: outcome.error.message,
+      });
+    }
+    return respond(200, outcome.booking);
   } catch (error) {
     if (error instanceof ApiError) {
       return respond(error.statusCode, { code: error.code, message: error.message });
@@ -83,100 +91,105 @@ async function createHold(session, input) {
   const now = new Date();
   const holdExpiresAt = new Date(now.getTime() + HOLD_MINUTES * 60 * 1000);
 
-  const tx = await session.beginTransaction({ serializableReadWrite: {} });
-  const query = (sql, params) => session.executeQuery(sql, params, { txId: tx.id, commitTx: false });
+  const [play] = await readRows(
+    await session.execute({ text: SELECT_PLAY, parameters: { $play_id: TypedValues.utf8(input.play_id) } })
+  );
+  if (!play) {
+    return failure(404, 'PLAY_NOT_FOUND', 'Спектакль не найден');
+  }
 
-  try {
-    const play = firstRow(await query(SELECT_PLAY, { $play_id: TypedValues.utf8(input.play_id) }));
-    if (!play) {
-      throw new ApiError(404, 'PLAY_NOT_FOUND', 'Спектакль не найден');
-    }
+  const startTime = play.startTimeUtc ? new Date(play.startTimeUtc) : null;
+  if (!startTime || Number.isNaN(startTime.getTime())) {
+    return failure(400, 'PLAY_NOT_SCHEDULED', 'У спектакля не назначено время начала');
+  }
+  if (now >= startTime) {
+    return failure(400, 'PLAY_STARTED', 'Спектакль уже начался');
+  }
+  if (startTime.getTime() - now.getTime() > BOOKING_WINDOW_MS) {
+    return failure(400, 'BOOKING_NOT_OPEN', 'Бронирование откроется за 14 дней до спектакля');
+  }
 
-    const startTime = play.start_time_utc ? new Date(play.start_time_utc) : null;
-    if (!startTime || Number.isNaN(startTime.getTime())) {
-      throw new ApiError(400, 'PLAY_NOT_SCHEDULED', 'У спектакля не назначено время начала');
-    }
-    if (now >= startTime) {
-      throw new ApiError(400, 'PLAY_STARTED', 'Спектакль уже начался');
-    }
-    if (startTime.getTime() - now.getTime() > BOOKING_WINDOW_MS) {
-      throw new ApiError(400, 'BOOKING_NOT_OPEN', 'Бронирование откроется за 14 дней до спектакля');
-    }
+  const [chair] = await readRows(
+    await session.execute({ text: SELECT_CHAIR, parameters: { $chair_id: TypedValues.utf8(input.chair_id) } })
+  );
+  if (!chair) {
+    return failure(404, 'CHAIR_NOT_FOUND', 'Место не найдено');
+  }
+  if (chair.isDeleted) {
+    return failure(400, 'CHAIR_UNAVAILABLE', 'Место больше не доступно');
+  }
+  if (play.hallId !== chair.hallId) {
+    return failure(400, 'WRONG_HALL', 'Этот стул принадлежит другому залу');
+  }
 
-    const chair = firstRow(await query(SELECT_CHAIR, { $chair_id: TypedValues.utf8(input.chair_id) }));
-    if (!chair) {
-      throw new ApiError(404, 'CHAIR_NOT_FOUND', 'Место не найдено');
-    }
-    if (chair.is_deleted) {
-      throw new ApiError(400, 'CHAIR_UNAVAILABLE', 'Место больше не доступно');
-    }
-
-    const counted = firstRow(
-      await query(COUNT_SESSION_BOOKINGS, {
+  const [counted] = await readRows(
+    await session.execute({
+      text: COUNT_SESSION_BOOKINGS,
+      parameters: {
         $play_id: TypedValues.utf8(input.play_id),
         $session_id: TypedValues.utf8(input.session_id),
-      })
+      },
+    })
+  );
+  const seatsTaken = Number((counted && counted.cnt) || 0);
+  if (seatsTaken >= MAX_SEATS_PER_SESSION) {
+    return failure(
+      400,
+      'SEAT_LIMIT_REACHED',
+      `На одну сессию можно забронировать не больше ${MAX_SEATS_PER_SESSION} мест`
     );
-    const seatsTaken = Number((counted && counted.cnt) || 0);
-    if (seatsTaken >= MAX_SEATS_PER_SESSION) {
-      throw new ApiError(
-        400,
-        'SEAT_LIMIT_REACHED',
-        `На одну сессию можно забронировать не больше ${MAX_SEATS_PER_SESSION} мест`
-      );
-    }
+  }
 
-    const taken = firstRow(
-      await query(SELECT_TAKEN_CHAIR, {
+  const [taken] = await readRows(
+    await session.execute({
+      text: SELECT_TAKEN_CHAIR,
+      parameters: {
         $play_id: TypedValues.utf8(input.play_id),
         $chair_id: TypedValues.utf8(input.chair_id),
-      })
-    );
-    if (taken) {
-      throw new ApiError(409, 'SEAT_TAKEN', 'Место уже забронировано');
-    }
-
-    const bookingId = uuidv4();
-    await query(INSERT_HOLD, {
-      $id: TypedValues.utf8(bookingId),
-      $play_id: TypedValues.utf8(input.play_id),
-      $chair_id: TypedValues.utf8(input.chair_id),
-      $session_id: TypedValues.utf8(input.session_id),
-      $cancel_token: TypedValues.utf8(uuidv4()),
-      $hold_expires_at: TypedValues.timestamp(holdExpiresAt),
-      $now: TypedValues.timestamp(now),
-    });
-
-    await session.commitTransaction(tx);
-
-    return { booking_id: bookingId, hold_expires_at: holdExpiresAt.toISOString() };
-  } catch (error) {
-    // Транзакция могла быть уже прервана сервером: откат не должен скрыть исходную ошибку.
-    await session.rollbackTransaction(tx).catch(() => {});
-    throw error;
+      },
+    })
+  );
+  if (taken) {
+    return failure(409, 'SEAT_TAKEN', 'Место уже забронировано');
   }
+
+  const bookingId = uuidv4();
+  await (
+    await session.execute({
+      text: INSERT_HOLD,
+      parameters: {
+        $id: TypedValues.utf8(bookingId),
+        $play_id: TypedValues.utf8(input.play_id),
+        $chair_id: TypedValues.utf8(input.chair_id),
+        $session_id: TypedValues.utf8(input.session_id),
+        $cancel_token: TypedValues.utf8(uuidv4()),
+        $hold_expires_at: TypedValues.timestamp(holdExpiresAt),
+        $now: TypedValues.timestamp(now),
+      },
+    })
+  ).opFinished;
+
+  return { booking: { booking_id: bookingId, hold_expires_at: holdExpiresAt.toISOString() } };
 }
 
-async function runInTransaction(driver, callback) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await driver.tableClient.withSession(callback);
-    } catch (error) {
-      if (attempt >= MAX_ATTEMPTS || !isTransactionConflict(error)) {
-        throw error;
-      }
+async function readRows(result) {
+  const rows = [];
+  for await (const set of result.resultSets) {
+    for await (const row of set.rows) {
+      rows.push(row);
     }
   }
+  await result.opFinished;
+  return rows;
+}
+
+function failure(statusCode, code, message) {
+  return { error: { statusCode, code, message } };
 }
 
 // ydb-sdk помечает класс ошибки статусом; у экземпляра собственного status нет.
 function isTransactionConflict(error) {
   return error instanceof YdbError && error.constructor.status === StatusCode.ABORTED;
-}
-
-function firstRow(result) {
-  const [set] = result.resultSets || [];
-  return (set && set.rows && set.rows[0]) || null;
 }
 
 function parseInput(event) {

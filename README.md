@@ -12,6 +12,7 @@
 
 ```
 public/                 статический фронтенд (GitHub Pages)
+api-gateway.yaml        спецификация API Gateway (маршруты /hold, /cleanup)
 functions/              исходники Cloud Functions, общий package.json
   hold/                 создание временного холда
   book/                 подтверждение брони и отправка OTP
@@ -32,7 +33,9 @@ functions/              исходники Cloud Functions, общий package.j
 ## Схема YDB
 
 Подключение к базе — `functions/db.js` (`getDriver()`), переменные окружения `YDB_ENDPOINT` и `YDB_DATABASE`.
-Создание таблиц `halls`, `chairs`, `plays`, `bookings` с индексами — `functions/scripts/create-tables.js`, запускается один раз:
+Путь к базе берётся из консоли YDB (поле «Эндпоинт»), формат: `grpcs://ydb.serverless.yandexcloud.net:2135`, `/ru-central1/<folder-id>/<database-id>`.
+Создание таблиц `halls`, `chairs`, `plays`, `bookings` с индексами — `functions/scripts/create-tables.js`, запускается один раз
+(DDL идёт через Query Service: Table-сервис возвращает `Operation 'CreateTable' can't be performed in data query`):
 
 ```bash
 cd functions

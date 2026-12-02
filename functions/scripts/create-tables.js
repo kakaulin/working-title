@@ -79,11 +79,15 @@ async function main() {
   const driver = await getDriver();
 
   try {
-    await driver.tableClient.withSession(async (session) => {
-      for (const { table, sql } of STATEMENTS) {
-        await session.executeQuery(sql);
-        console.log(`${table}: created or already exists`);
-      }
+    // DDL не проходит через Table-сервис (session.executeQuery): только Query Service.
+    await driver.queryClient.do({
+      fn: async (session) => {
+        for (const { table, sql } of STATEMENTS) {
+          const result = await session.execute({ text: sql });
+          await result.opFinished;
+          console.log(`${table}: created or already exists`);
+        }
+      },
     });
     console.log('schema is ready');
   } finally {
