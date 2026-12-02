@@ -9,11 +9,11 @@ function formatDate(iso) {
 
 function createCard(play) {
   const card = document.createElement('article');
-  card.className = 'card';
+  card.className = 'play-card';
 
   if (play.poster_url) {
     const poster = document.createElement('img');
-    poster.className = 'card__poster';
+    poster.className = 'play-card__poster';
     poster.src = play.poster_url;
     poster.alt = play.title;
     // Постеры ещё не загружены в репозиторий: битую картинку просто прячем.
@@ -22,15 +22,15 @@ function createCard(play) {
   }
 
   const body = document.createElement('div');
-  body.className = 'card__body';
+  body.className = 'play-card__body';
 
   const link = document.createElement('a');
-  link.className = 'card__title';
+  link.className = 'play-card__title';
   link.href = `play.html?id=${encodeURIComponent(play.id)}`;
   link.textContent = play.title;
 
   const date = document.createElement('time');
-  date.className = 'card__date';
+  date.className = 'play-card__date';
   date.dateTime = play.start_time_utc;
   date.textContent = formatDate(play.start_time_utc);
 

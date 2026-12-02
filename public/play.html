@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -25,9 +28,48 @@
 
     <section class="hall">
       <h2>Схема зала</h2>
-      <!-- Сюда появится SVG со стульями; пока только координатная сетка для отладки. -->
-      <div id="hall-map" class="hall__map" role="img" aria-label="Схема зала"></div>
-      <p id="hall-info" class="hall__info"></p>
+      <div class="hall__toolbar">
+        <div class="hall__legend">
+          <span class="legend__item"><span class="legend__swatch legend__swatch--free"></span>свободно</span>
+          <span class="legend__item"><span class="legend__swatch legend__swatch--selected"></span>выбрано</span>
+          <span class="legend__item"><span class="legend__swatch legend__swatch--taken"></span>занято</span>
+        </div>
+        <span id="hall-info" class="counter"></span>
+      </div>
+
+      <div id="hall-map" class="hall__map" role="group" aria-label="Схема зала"></div>
+      <p id="hall-status" class="status"></p>
+    </section>
+
+    <section class="booking" aria-labelledby="booking-title">
+      <h2 id="booking-title">Бронирование</h2>
+
+      <form id="booking-form" novalidate>
+        <div class="booking__grid">
+          <div class="field">
+            <label for="first-name">Имя</label>
+            <input id="first-name" name="first_name" type="text" autocomplete="given-name" required>
+          </div>
+          <div class="field">
+            <label for="last-name">Фамилия</label>
+            <input id="last-name" name="last_name" type="text" autocomplete="family-name" required>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" required>
+          </div>
+        </div>
+
+        <div class="booking__summary">
+          <span id="selection-counter" class="counter">Выбрано: <strong>0</strong> из 3</span>
+          <button id="book-button" class="btn-primary" type="submit" disabled>
+            Забронировать выбранные места
+          </button>
+        </div>
+
+        <p id="hold-timer" class="timer" hidden></p>
+        <p id="alert" class="alert" role="status" aria-live="polite" hidden></p>
+      </form>
     </section>
   </main>
 
@@ -35,48 +77,305 @@
 
   <script>
     const API_BASE = 'https://d5dadoivk9ja0rq8oqsg.xxg4zr82.apigw.yandexcloud.net';
+    const MAX_SEATS = 3;
+    const HOLD_MINUTES = 10;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
     const playId = new URLSearchParams(location.search).get('id');
+
+    const elements = {
+      title: document.getElementById('play-title'),
+      meta: document.getElementById('play-meta'),
+      description: document.getElementById('play-description'),
+      poster: document.getElementById('play-poster'),
+      map: document.getElementById('hall-map'),
+      status: document.getElementById('hall-status'),
+      info: document.getElementById('hall-info'),
+      counter: document.getElementById('selection-counter'),
+      timer: document.getElementById('hold-timer'),
+      alert: document.getElementById('alert'),
+      form: document.getElementById('booking-form'),
+      button: document.getElementById('book-button'),
+    };
+
+    const state = {
+      hall: null,
+      chairs: [],
+      taken: new Set(),
+      selected: new Set(),
+      countdownId: null,
+    };
 
     function formatDate(iso) {
       return new Date(iso).toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' });
     }
 
-    async function loadPlay() {
+    async function fetchPlay() {
+      const response = await fetch(`${API_BASE}/plays/${encodeURIComponent(playId)}`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    async function loadPlay({ quiet = false } = {}) {
       if (!playId) {
-        document.getElementById('play-title').textContent = 'Спектакль не выбран';
+        elements.title.textContent = 'Спектакль не выбран';
         return;
       }
 
-      try {
-        const response = await fetch(`${API_BASE}/plays/${encodeURIComponent(playId)}`);
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
+      if (!quiet) {
+        elements.status.textContent = 'Загружаем схему зала…';
+      }
 
-        const { play, hall, chairs, bookings } = await response.json();
+      try {
+        const { play, hall, chairs, bookings } = await fetchPlay();
+
         document.title = `${play.title} — Рабочее название`;
-        document.getElementById('play-title').textContent = play.title;
-        document.getElementById('play-meta').textContent = [
+        elements.title.textContent = play.title;
+        elements.meta.textContent = [
           formatDate(play.start_time_utc),
           `${play.duration_minutes} мин`,
           hall ? hall.name : '',
         ].filter(Boolean).join(' · ');
-        document.getElementById('play-description').textContent = play.description || '';
+        elements.description.textContent = play.description || '';
 
         if (play.poster_url) {
-          const poster = document.getElementById('play-poster');
-          poster.src = play.poster_url;
-          poster.alt = play.title;
-          poster.hidden = false;
-          poster.addEventListener('error', () => poster.remove());
+          elements.poster.src = play.poster_url;
+          elements.poster.alt = play.title;
+          elements.poster.hidden = false;
+          elements.poster.addEventListener('error', () => elements.poster.remove(), { once: true });
         }
 
-        document.getElementById('hall-info').textContent =
-          `Мест: ${chairs.length}, занято: ${bookings.length}`;
+        state.hall = hall;
+        state.chairs = chairs;
+        state.taken = new Set(bookings.map((booking) => booking.chair_id));
+        // После перезагрузки данных выбранными могут остаться только свободные места.
+        state.selected = new Set([...state.selected].filter((id) => !state.taken.has(id)));
+
+        renderHall();
+        updateSelection();
+        elements.status.textContent = '';
       } catch (error) {
-        document.getElementById('play-title').textContent = `Не удалось загрузить спектакль: ${error.message}`;
+        elements.status.textContent = `Не удалось загрузить зал: ${error.message}`;
       }
     }
+
+    function seatClass(chairId) {
+      if (state.taken.has(chairId)) {
+        return 'seat seat--taken';
+      }
+      return state.selected.has(chairId) ? 'seat seat--selected' : 'seat seat--free';
+    }
+
+    function renderHall() {
+      const size = Number(state.hall && state.hall.chair_size) || 40;
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 1500 1000');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svg.setAttribute('role', 'group');
+      svg.setAttribute('aria-label', 'Схема зала');
+
+      if (state.hall && state.hall.background_image_url) {
+        const background = document.createElementNS(SVG_NS, 'image');
+        background.setAttribute('href', state.hall.background_image_url);
+        background.setAttribute('x', '0');
+        background.setAttribute('y', '0');
+        background.setAttribute('width', '1500');
+        background.setAttribute('height', '1000');
+        background.setAttribute('preserveAspectRatio', 'none');
+        background.setAttribute('opacity', '0.35');
+        svg.append(background);
+      }
+
+      for (const chair of state.chairs) {
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(chair.x - size / 2));
+        rect.setAttribute('y', String(chair.y - size / 2));
+        rect.setAttribute('width', String(size));
+        rect.setAttribute('height', String(size));
+        rect.setAttribute('rx', String(Math.max(4, size * 0.15)));
+        rect.setAttribute('class', seatClass(chair.id));
+        rect.setAttribute('data-chair-id', chair.id);
+        rect.setAttribute('data-chair-number', String(chair.number));
+        rect.setAttribute('tabindex', state.taken.has(chair.id) ? '-1' : '0');
+        rect.setAttribute('role', 'button');
+        rect.setAttribute(
+          'aria-label',
+          `Место ${chair.number}${state.taken.has(chair.id) ? ', занято' : ''}`
+        );
+
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('class', 'seat__number');
+        label.setAttribute('x', String(chair.x));
+        label.setAttribute('y', String(chair.y));
+        label.setAttribute('text-anchor', 'middle');
+        label.textContent = String(chair.number);
+
+        svg.append(rect, label);
+      }
+
+      elements.map.replaceChildren(svg);
+      elements.info.textContent = `Мест: ${state.chairs.length}, занято: ${state.taken.size}`;
+    }
+
+    function updateSelection() {
+      const count = state.selected.size;
+      elements.counter.innerHTML = `Выбрано: <strong>${count}</strong> из ${MAX_SEATS}`;
+      elements.button.disabled = count === 0;
+    }
+
+    function repaintSeat(chairId) {
+      const rect = elements.map.querySelector(`rect[data-chair-id="${CSS.escape(chairId)}"]`);
+      if (rect) {
+        rect.setAttribute('class', seatClass(chairId));
+      }
+    }
+
+    function toggleChair(chairId) {
+      if (state.taken.has(chairId)) {
+        return;
+      }
+
+      if (state.selected.has(chairId)) {
+        state.selected.delete(chairId);
+      } else {
+        if (state.selected.size >= MAX_SEATS) {
+          showAlert('Можно выбрать не более 3 мест', 'error');
+          return;
+        }
+        state.selected.add(chairId);
+      }
+
+      repaintSeat(chairId);
+      updateSelection();
+    }
+
+    elements.map.addEventListener('click', (event) => {
+      const rect = event.target.closest('rect[data-chair-id]');
+      if (rect) {
+        toggleChair(rect.getAttribute('data-chair-id'));
+      }
+    });
+
+    elements.map.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+      const rect = event.target.closest('rect[data-chair-id]');
+      if (rect) {
+        event.preventDefault();
+        toggleChair(rect.getAttribute('data-chair-id'));
+      }
+    });
+
+    function showAlert(message, kind) {
+      elements.alert.textContent = message;
+      elements.alert.className = kind ? `alert alert--${kind}` : 'alert';
+      elements.alert.hidden = false;
+    }
+
+    function hideAlert() {
+      elements.alert.hidden = true;
+    }
+
+    function getSessionId() {
+      const stored = localStorage.getItem('wt-session-id');
+      if (stored) {
+        return stored;
+      }
+      const generated = crypto.randomUUID();
+      localStorage.setItem('wt-session-id', generated);
+      return generated;
+    }
+
+    function startCountdown(expiresAt) {
+      clearInterval(state.countdownId);
+      elements.timer.hidden = false;
+
+      const tick = () => {
+        const left = Math.max(0, expiresAt - Date.now());
+        if (left === 0) {
+          clearInterval(state.countdownId);
+          elements.timer.hidden = true;
+          showAlert('Время удержания истекло. Выберите места заново.', 'error');
+          state.selected.clear();
+          updateSelection();
+          loadPlay({ quiet: true });
+          return;
+        }
+
+        const minutes = Math.floor(left / 60000);
+        const seconds = Math.floor((left % 60000) / 1000);
+        elements.timer.textContent = `Места удерживаются ${minutes}:${String(seconds).padStart(2, '0')}`;
+      };
+
+      tick();
+      state.countdownId = setInterval(tick, 1000);
+    }
+
+    elements.form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const draft = {
+        first_name: elements.form.first_name.value.trim(),
+        last_name: elements.form.last_name.value.trim(),
+        email: elements.form.email.value.trim(),
+      };
+
+      if (!draft.first_name || !draft.last_name || !draft.email) {
+        showAlert('Заполните имя, фамилию и email', 'error');
+        return;
+      }
+      if (state.selected.size === 0) {
+        showAlert('Выберите хотя бы одно место', 'error');
+        return;
+      }
+
+      // Пригодится на следующем шаге: бронь и ввод OTP.
+      localStorage.setItem('wt-booking-draft', JSON.stringify({ ...draft, play_id: playId }));
+
+      const sessionId = getSessionId();
+      const chairIds = [...state.selected];
+      const holds = [];
+
+      elements.button.disabled = true;
+      showAlert('Удерживаем места…', null);
+
+      try {
+        for (const chairId of chairIds) {
+          const response = await fetch(`${API_BASE}/hold`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ play_id: playId, chair_id: chairId, session_id: sessionId }),
+          });
+          const data = await response.json().catch(() => ({}));
+
+          if (!response.ok) {
+            throw new Error(data.message || `HTTP ${response.status}`);
+          }
+          holds.push(data);
+        }
+
+        localStorage.setItem('wt-holds', JSON.stringify(holds.map((hold) => hold.booking_id)));
+
+        const expiresAt = Math.min(...holds.map((hold) => new Date(hold.hold_expires_at).getTime()));
+        startCountdown(expiresAt);
+
+        showAlert('Места удерживаются 10 минут. Пожалуйста, подтвердите бронь', 'success');
+        state.selected.clear();
+        updateSelection();
+        await loadPlay({ quiet: true });
+      } catch (error) {
+        showAlert(`Не удалось забронировать: ${error.message}. Схема зала обновлена.`, 'error');
+        state.selected.clear();
+        updateSelection();
+        await loadPlay({ quiet: true });
+      } finally {
+        elements.button.disabled = state.selected.size === 0;
+      }
+    });
 
     loadPlay();
   </script>

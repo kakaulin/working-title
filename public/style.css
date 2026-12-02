@@ -1,10 +1,28 @@
+/* Дизайн-токены shadcn/ui, тёмная тема, акцент — жёлтый. */
 :root {
-  --bg: #0f1115;
-  --surface: #171a21;
-  --border: #262b35;
-  --text: #e8e8ea;
-  --muted: #9aa0aa;
-  --accent: #e0b980;
+  --background: oklch(0.145 0.008 326);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: #fafaf9;
+  --primary: #f0b100;
+  --primary-foreground: #733e0a;
+  --secondary: #27272a;
+  --secondary-foreground: #fafaf9;
+  --muted: #27272a;
+  --muted-foreground: #a1a1aa;
+  --border: #27272a;
+  --ring: #f0b100;
+  --destructive: #ef4444;
+  --radius: 0.625rem;
+
+  /* Места на схеме зала */
+  --seat-free: #3f3f46;
+  --seat-free-stroke: #52525b;
+  --seat-taken: #ef4444;
+  --seat-selected: #f0b100;
+  --seat-label: #ffffff;
+
+  color-scheme: dark;
 }
 
 * {
@@ -13,9 +31,13 @@
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 main {
@@ -28,11 +50,14 @@ main {
   max-width: 1100px;
   margin: 0 auto;
   padding: 24px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .logo {
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--primary);
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-decoration: none;
   text-transform: uppercase;
@@ -40,12 +65,25 @@ main {
 
 h1 {
   font-size: 32px;
+  line-height: 1.15;
   margin: 8px 0 24px;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+
+a {
+  color: var(--primary);
 }
 
 .status {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
+
+/* ---------- Карточки спектаклей ---------- */
 
 .grid {
   display: grid;
@@ -53,74 +91,148 @@ h1 {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 }
 
-.card {
-  background: var(--surface);
+.play-card {
+  background: var(--card);
+  color: var(--card-foreground);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   overflow: hidden;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.card:hover {
+.play-card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
+  border-color: color-mix(in oklch, var(--ring) 60%, var(--border));
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.5), 0 16px 32px -16px rgb(240 177 0 / 0.35);
 }
 
-.card__poster {
+.play-card:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.play-card__poster {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 4;
   object-fit: cover;
-  background: #0b0d11;
+  background: color-mix(in oklch, var(--card) 70%, black);
 }
 
-.card__body {
-  padding: 14px 16px 18px;
+.play-card__body {
+  padding: 16px;
   display: grid;
   gap: 6px;
 }
 
-.card__title {
-  color: var(--text);
+.play-card__title {
+  color: var(--card-foreground);
   font-size: 18px;
   font-weight: 600;
   text-decoration: none;
 }
 
-.card__title:hover {
-  color: var(--accent);
+.play-card:hover .play-card__title {
+  color: var(--primary);
 }
 
-.card__date {
-  color: var(--muted);
+.play-card__date {
+  color: var(--muted-foreground);
   font-size: 14px;
 }
 
-/* Страница спектакля */
+/* ---------- Кнопки и поля ---------- */
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: filter 0.15s ease, transform 0.05s ease;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.field input {
+  height: 40px;
+  padding: 0 12px;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.field input:focus {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 25%, transparent);
+}
+
+/* ---------- Страница спектакля ---------- */
+
 .back {
-  color: var(--muted);
+  color: var(--muted-foreground);
   text-decoration: none;
 }
 
 .back:hover {
-  color: var(--accent);
+  color: var(--primary);
 }
 
 .play__head {
   display: grid;
   gap: 24px;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 240px 1fr;
   align-items: start;
 }
 
 .play__poster {
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
+  background: var(--card);
 }
 
 .play__meta {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .play__description {
@@ -128,26 +240,175 @@ h1 {
   white-space: pre-line;
 }
 
+/* ---------- Схема зала ---------- */
+
 .hall {
   margin-top: 40px;
 }
 
-/* Заглушка под будущую SVG-схему: держит размер и показывает границы области. */
-.hall__map {
-  width: 100%;
-  max-width: 1000px;
-  aspect-ratio: 1500 / 1000;
-  border: 1px dashed var(--border);
-  border-radius: 12px;
-  background:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 10% 100%,
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 100% 10%,
-    var(--surface);
+.hall__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: var(--muted-foreground);
+  font-size: 14px;
 }
 
-.hall__info {
-  color: var(--muted);
+.hall__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.legend__item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.legend__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--seat-free-stroke);
+}
+
+.legend__swatch--free {
+  background: var(--seat-free);
+}
+
+.legend__swatch--taken {
+  background: var(--seat-taken);
+  border-color: var(--seat-taken);
+}
+
+.legend__swatch--selected {
+  background: var(--seat-selected);
+  border-color: var(--seat-selected);
+}
+
+.hall__map {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.hall__map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.seat {
+  stroke-width: 2;
+  transition: fill 0.12s ease;
+}
+
+.seat--free {
+  fill: var(--seat-free);
+  stroke: var(--seat-free-stroke);
+  cursor: pointer;
+}
+
+.seat--free:hover {
+  fill: var(--seat-selected);
+}
+
+.seat--free:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.seat--taken {
+  fill: var(--seat-taken);
+  stroke: color-mix(in oklch, var(--seat-taken) 70%, black);
+  cursor: not-allowed;
+}
+
+.seat--selected {
+  fill: var(--seat-selected);
+  stroke: color-mix(in oklch, var(--seat-selected) 60%, black);
+  cursor: pointer;
+}
+
+.seat__number {
+  fill: var(--seat-label);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ---------- Бронирование ---------- */
+
+.booking {
+  margin-top: 32px;
+  padding: 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.booking__grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin-bottom: 20px;
+}
+
+.booking__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.counter {
+  color: var(--muted-foreground);
   font-size: 14px;
+}
+
+.counter strong {
+  color: var(--foreground);
+}
+
+.timer {
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.alert {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.alert[hidden] {
+  display: none;
+}
+
+.alert--error {
+  border-color: color-mix(in oklch, var(--destructive) 60%, var(--border));
+  background: color-mix(in oklch, var(--destructive) 12%, transparent);
+  color: var(--card-foreground);
+}
+
+.alert--success {
+  border-color: color-mix(in oklch, var(--primary) 60%, var(--border));
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
 }
 
 .site-footer {
@@ -155,7 +416,7 @@ h1 {
   margin: 0 auto;
   padding: 24px 20px 40px;
   border-top: 1px solid var(--border);
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 14px;
 }
 
@@ -166,5 +427,9 @@ h1 {
 
   h1 {
     font-size: 26px;
+  }
+
+  .booking {
+    padding: 16px;
   }
 }
