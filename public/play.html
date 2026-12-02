@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Спектакль — Рабочее название</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="index.html">Рабочее название</a>
+  </header>
+
+  <main class="play">
+    <p><a class="back" href="index.html">← К афише</a></p>
+
+    <article class="play__head">
+      <img id="play-poster" class="play__poster" alt="" hidden>
+      <div>
+        <h1 id="play-title">Загрузка…</h1>
+        <p id="play-meta" class="play__meta"></p>
+        <p id="play-description" class="play__description"></p>
+      </div>
+    </article>
+
+    <section class="hall">
+      <h2>Схема зала</h2>
+      <!-- Сюда появится SVG со стульями; пока только координатная сетка для отладки. -->
+      <div id="hall-map" class="hall__map" role="img" aria-label="Схема зала"></div>
+      <p id="hall-info" class="hall__info"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">Театр «Рабочее название»</footer>
+
+  <script>
+    const API_BASE = 'https://d5dadoivk9ja0rq8oqsg.xxg4zr82.apigw.yandexcloud.net';
+    const playId = new URLSearchParams(location.search).get('id');
+
+    function formatDate(iso) {
+      return new Date(iso).toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' });
+    }
+
+    async function loadPlay() {
+      if (!playId) {
+        document.getElementById('play-title').textContent = 'Спектакль не выбран';
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_BASE}/plays/${encodeURIComponent(playId)}`);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const { play, hall, chairs, bookings } = await response.json();
+        document.title = `${play.title} — Рабочее название`;
+        document.getElementById('play-title').textContent = play.title;
+        document.getElementById('play-meta').textContent = [
+          formatDate(play.start_time_utc),
+          `${play.duration_minutes} мин`,
+          hall ? hall.name : '',
+        ].filter(Boolean).join(' · ');
+        document.getElementById('play-description').textContent = play.description || '';
+
+        if (play.poster_url) {
+          const poster = document.getElementById('play-poster');
+          poster.src = play.poster_url;
+          poster.alt = play.title;
+          poster.hidden = false;
+          poster.addEventListener('error', () => poster.remove());
+        }
+
+        document.getElementById('hall-info').textContent =
+          `Мест: ${chairs.length}, занято: ${bookings.length}`;
+      } catch (error) {
+        document.getElementById('play-title').textContent = `Не удалось загрузить спектакль: ${error.message}`;
+      }
+    }
+
+    loadPlay();
+  </script>
+</body>
+</html>

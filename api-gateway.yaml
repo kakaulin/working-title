@@ -12,6 +12,55 @@ x-yc-apigateway:
     allowedHeaders: [Content-Type, Authorization]
 
 paths:
+  /plays:
+    get:
+      operationId: listPlays
+      summary: Предстоящие спектакли по возрастанию даты
+      responses:
+        "200":
+          description: Список будущих спектаклей
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Play"
+        "500":
+          description: Внутренняя ошибка
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4ehjouffbbp4mrbov57"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /plays/{id}:
+    get:
+      operationId: getPlay
+      summary: Спектакль, зал, места и активные брони
+      parameters:
+        - in: path
+          name: id
+          required: true
+          description: Идентификатор спектакля
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Данные спектакля для страницы бронирования
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayDetails"
+        "404":
+          description: Спектакль не найден
+        "500":
+          description: Внутренняя ошибка
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4ehjouffbbp4mrbov57"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
   /hold:
     post:
       operationId: hold
@@ -43,27 +92,71 @@ paths:
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
-  /cleanup:
-    post:
-      operationId: cleanup
-      summary: Отменить просроченные холды (тестовый эндпоинт, в продакшене — по таймеру)
-      responses:
-        "200":
-          description: Сколько холдов отменено
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CleanupResponse"
-        "500":
-          description: Внутренняя ошибка
-      x-yc-apigateway-integration:
-        type: cloud_functions
-        function_id: "d4eoernbq3b2n3h30e03"
-        tag: "$latest"
-        service_account_id: "ajeonlnadbp2t90etr38"
-
 components:
   schemas:
+    Play:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        poster_url:
+          type: string
+        start_time_utc:
+          type: string
+          format: date-time
+        duration_minutes:
+          type: integer
+        hall_id:
+          type: string
+    Hall:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        background_image_url:
+          type: string
+        chair_size:
+          type: integer
+    Chair:
+      type: object
+      properties:
+        id:
+          type: string
+        number:
+          type: integer
+        x:
+          type: integer
+        y:
+          type: integer
+    Booking:
+      type: object
+      properties:
+        chair_id:
+          type: string
+        status:
+          type: string
+          enum: [HELD, CONFIRMED]
+    PlayDetails:
+      type: object
+      properties:
+        play:
+          $ref: "#/components/schemas/Play"
+        hall:
+          $ref: "#/components/schemas/Hall"
+        chairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Chair"
+        bookings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Booking"
     HoldRequest:
       type: object
       required: [play_id, chair_id, session_id]
@@ -83,8 +176,3 @@ components:
         hold_expires_at:
           type: string
           format: date-time
-    CleanupResponse:
-      type: object
-      properties:
-        cancelled_count:
-          type: integer
