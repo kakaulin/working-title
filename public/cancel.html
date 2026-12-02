@@ -24,33 +24,51 @@
 
   <script src="config.js"></script>
   <script>
-    const token = new URLSearchParams(location.search).get('token');
+    // Из письма-напоминания приходит tokens=токен1,токен2 — отменяем все места брони.
+    const params = new URLSearchParams(location.search);
+    const tokens = (params.get('tokens') || params.get('token') || '')
+      .split(',')
+      .map((token) => token.trim())
+      .filter(Boolean);
     const statusEl = document.getElementById('status');
 
-    async function cancel() {
-      if (!token) {
+    async function cancelAll() {
+      if (tokens.length === 0) {
         statusEl.textContent = 'Ссылка не содержит токен отмены.';
         return;
       }
 
-      try {
-        const response = await fetch(`${window.API_BASE_URL}/cancel`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
-        });
-        const data = await response.json().catch(() => ({}));
+      let cancelled = 0;
+      const errors = [];
 
-        if (!response.ok) {
-          throw new Error(data.message || `HTTP ${response.status}`);
+      for (const token of tokens) {
+        try {
+          const response = await fetch(`${window.API_BASE_URL}/cancel`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token }),
+          });
+          const data = await response.json().catch(() => ({}));
+
+          if (!response.ok) {
+            throw new Error(data.message || `HTTP ${response.status}`);
+          }
+          cancelled += 1;
+        } catch (error) {
+          errors.push(error.message);
         }
+      }
+
+      if (errors.length === 0) {
         statusEl.textContent = 'Бронь отменена. Жаль, что не увидимся!';
-      } catch (error) {
-        statusEl.textContent = `Не удалось отменить бронь: ${error.message}`;
+      } else if (cancelled > 0) {
+        statusEl.textContent = `Отменено мест: ${cancelled}, не удалось: ${errors.join('; ')}`;
+      } else {
+        statusEl.textContent = `Не удалось отменить бронь: ${errors.join('; ')}`;
       }
     }
 
-    cancel();
+    cancelAll();
   </script>
 </body>
 </html>

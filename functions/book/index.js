@@ -2,13 +2,19 @@ const crypto = require('node:crypto');
 const nodemailer = require('nodemailer');
 const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
+const { renderTemplate, escapeHtml } = require('../mail');
 
 const OTP_TTL_MINUTES = 15;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Алиасы обязательны: при JOIN YDB добавляет префикс алиаса к именам колонок.
 const SELECT_BOOKING = `
   DECLARE $id AS Utf8;
-  SELECT play_id, status, hold_expires_at, email FROM bookings WHERE id = $id;
+  SELECT b.play_id AS play_id, b.status AS status, b.hold_expires_at AS hold_expires_at,
+         b.email AS email, p.title AS play_title
+  FROM bookings AS b
+  JOIN plays AS p ON b.play_id = p.id
+  WHERE b.id = $id;
 `;
 
 const UPDATE_BOOKING = `
@@ -50,8 +56,13 @@ module.exports.handler = async (event, context) => {
     await getTransport().sendMail({
       from: process.env.SMTP_FROM,
       to: input.email,
-      subject: 'Код подтверждения брони',
-      text: `Ваш код подтверждения: ${code}`,
+      subject: 'Подтверждение брони',
+      text: `Здравствуйте, ${input.first_name}! Ваш код подтверждения: ${code}. Код действует ${OTP_TTL_MINUTES} минут.`,
+      html: renderTemplate('otp', {
+        NAME: escapeHtml(input.first_name),
+        PLAY_TITLE: escapeHtml(outcome.playTitle),
+        CODE: escapeHtml(code),
+      }),
     });
 
     return respond(200, { sent: true, otp_expires_at: otpExpiresAt.toISOString() });
@@ -107,7 +118,7 @@ async function prepareBookings(session, input, { codeHash, otpExpiresAt, now }) 
     ).opFinished;
   }
 
-  return { ok: true };
+  return { ok: true, playTitle: bookings[0].playTitle };
 }
 
 function parseInput(event) {

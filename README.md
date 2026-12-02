@@ -37,6 +37,8 @@ public/                 фронтенд (GitHub Pages)
 api-gateway.yaml        спецификация API Gateway
 functions/              Cloud Functions, общий package.json
   db.js                 подключение к YDB (getDriver)
+  mail.js               рендер HTML-шаблонов писем + экранирование
+  templates/            otp.html, reminder.html, cancelled.html (табличная вёрстка, инлайн-стили)
   deploy.ps1            сборка плоских zip-архивов (лимит CLI 3.5 МБ)
   hold/ plays/ book/ confirm/ cancel/ cleanup/ reminder/ admin-auth/ admin-api/
   scripts/
@@ -85,7 +87,8 @@ yc serverless api-gateway update --name theatre-api --spec ../api-gateway.yaml
 | `YDB_ACCESS_TOKEN_CREDENTIALS` | локально | IAM-токен для запуска скриптов с машины |
 | `OTP_SECRET` | book, confirm | HMAC-секрет для хэша OTP |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | book, reminder | отправка писем через Postbox (`SMTP_HOST=postbox.cloud.yandex.net`, 465, SSL) |
-| `SITE_URL` | reminder | базовый адрес сайта для ссылки отмены, например `https://kakaulin.github.io/working-title`. Из него собирается `${SITE_URL}/cancel.html?token=…` — если сайт переедет, поменяйте значение, иначе письма будут вести на старый домен |
+| `SITE_URL` | reminder | базовый адрес сайта для ссылки отмены, например `https://kakaulin.github.io/working-title`. Из него собирается `${SITE_URL}/cancel.html?tokens=…` — если сайт переедет, поменяйте значение, иначе письма будут вести на старый домен |
+| `SITE_TIMEZONE` | reminder | часовой пояс для даты в письме, по умолчанию `Asia/Novosibirsk` |
 | `ADMIN_PASSWORD`, `JWT_SECRET` | admin-auth, admin-api | вход в админку и подпись JWT |
 
 ## Расписание

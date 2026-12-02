@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ждём вас завтра в театре!</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:24px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:600px;max-width:600px;background-color:#ffffff;border-radius:12px;border:1px solid #e4e4e7;font-family:Arial,Helvetica,sans-serif;color:#18181b;">
+          <tr>
+            <td style="background-color:#f0b100;height:6px;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:32px 32px 0 32px;">
+              <h1 style="margin:0;font-size:22px;line-height:30px;color:#733e0a;font-family:Arial,Helvetica,sans-serif;">
+                Ждём вас завтра в театре!
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px 0 32px;font-size:16px;line-height:24px;">
+              Здравствуйте, {{NAME}}!
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 32px 0 32px;font-size:16px;line-height:24px;color:#3f3f46;">
+              Напоминаем, что завтра, {{DATE}}, состоится спектакль «{{PLAY_TITLE}}».
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px 0 32px;font-size:16px;line-height:24px;color:#18181b;">
+              Ваши места: <strong>{{SEATS}}</strong>.
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px 0 32px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="background-color:#f0b100;border-radius:8px;">
+                    <a href="{{CANCEL_LINK}}"
+                       style="display:inline-block;padding:14px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:18px;font-weight:bold;color:#733e0a;text-decoration:none;">
+                      Освободить места (Отменить бронь)
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px 0 32px;font-size:14px;line-height:20px;color:#71717a;">
+              Ссылка действует для всех мест этой брони.
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 32px 32px 32px;font-size:14px;line-height:20px;color:#71717a;border-top:1px solid #e4e4e7;">
+              Театр «Рабочее название»
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

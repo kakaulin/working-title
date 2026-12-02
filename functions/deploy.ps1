@@ -18,12 +18,14 @@ foreach ($name in $Functions) {
 
     Copy-Item (Join-Path $root "$name\index.js") $stage
     Copy-Item (Join-Path $root 'db.js') $stage
+    Copy-Item (Join-Path $root 'mail.js') $stage
+    Copy-Item -Recurse (Join-Path $root 'templates') $stage
     Copy-Item (Join-Path $root 'package.json') $stage
     Copy-Item -Recurse (Join-Path $root 'node_modules') (Join-Path $stage 'node_modules')
 
-    # В архиве структура плоская, поэтому требование '../db' превращается в './db'.
+    # В архиве структура плоская, поэтому требование '../db' превращается в './db' (и то же для mail.js).
     $index = Join-Path $stage 'index.js'
-    $code = (Get-Content $index -Raw).Replace("require('../db')", "require('./db')")
+    $code = (Get-Content $index -Raw).Replace("require('../", "require('./")
     Set-Content -Path $index -Value $code -NoNewline
 
     # CLI не принимает архивы больше 3.5 МБ, поэтому из node_modules выкидывается всё, что нужно только разработке.
