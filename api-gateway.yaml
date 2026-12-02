@@ -192,6 +192,193 @@ paths:
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
+  /admin/bookings:
+    get:
+      operationId: adminListBookings
+      summary: Активные брони спектакля
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: play_id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Список броней с номерами мест
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminBooking"
+        "400":
+          description: Не указан play_id
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /admin/bookings/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: adminCancelBooking
+      summary: Отменить бронь
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Бронь отменена
+        "401":
+          description: Нет или истёк токен
+        "404":
+          description: Бронь не найдена
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /admin/halls:
+    get:
+      operationId: adminListHalls
+      summary: Список залов
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Залы
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HallFull"
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+    post:
+      operationId: adminCreateHall
+      summary: Создать зал
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HallInput"
+      responses:
+        "200":
+          description: Зал создан
+        "400":
+          description: Неверные данные
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /admin/halls/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: adminUpdateHall
+      summary: Обновить зал
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HallInput"
+      responses:
+        "200":
+          description: Зал обновлён
+        "400":
+          description: Неверные данные
+        "401":
+          description: Нет или истёк токен
+        "404":
+          description: Зал не найден
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /admin/halls/{id}/chairs:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: adminListChairs
+      summary: Стулья зала
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Стулья
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Chair"
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+    put:
+      operationId: adminSaveChairs
+      summary: Массовое сохранение стульев
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChairsBody"
+      responses:
+        "200":
+          description: Стулья сохранены
+        "400":
+          description: Неверные данные или нельзя удалить стул с активной бронью
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
   /book:
     post:
       operationId: book
@@ -499,3 +686,74 @@ components:
           type: integer
         hall_id:
           type: string
+    AdminBooking:
+      type: object
+      properties:
+        booking_id:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        status:
+          type: string
+          enum: [HELD, CONFIRMED]
+        chair_id:
+          type: string
+        chair_number:
+          type: integer
+          nullable: true
+    HallFull:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        background_image_url:
+          type: string
+        chair_size:
+          type: integer
+    HallInput:
+      type: object
+      required: [name, chair_size]
+      properties:
+        name:
+          type: string
+        background_image_url:
+          type: string
+        chair_size:
+          type: integer
+    Chair:
+      type: object
+      properties:
+        id:
+          type: string
+        number:
+          type: integer
+        x:
+          type: integer
+        y:
+          type: integer
+    ChairInput:
+      type: object
+      required: [x, y]
+      properties:
+        id:
+          type: string
+        number:
+          type: integer
+        x:
+          type: integer
+        y:
+          type: integer
+    ChairsBody:
+      type: object
+      required: [chairs]
+      properties:
+        chairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChairInput"

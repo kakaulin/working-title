@@ -13,6 +13,9 @@
   - `POST /cancel` — отмена брони по токену
   - `POST /admin-auth` — JWT для админки (пароль из `ADMIN_PASSWORD`)
   - `GET|POST /admin/plays`, `PUT|DELETE /admin/plays/{id}` — CRUD спектаклей (`Authorization: Bearer <JWT>`)
+  - `GET /admin/bookings?play_id=`, `DELETE /admin/bookings/{id}` — активные брони и их отмена
+  - `GET|POST /admin/halls`, `PUT /admin/halls/{id}` — залы
+  - `GET|PUT /admin/halls/{id}/chairs` — стулья (массовое сохранение, soft delete)
 
 ## Структура
 

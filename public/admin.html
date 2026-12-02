@@ -36,65 +36,155 @@
     <!-- Панель управления -->
     <section id="panel-view" hidden>
       <div class="admin__bar">
-        <h1>Спектакли</h1>
+        <h1>Админка</h1>
         <button id="logout-button" class="btn-secondary" type="button">Выйти</button>
       </div>
 
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Название</th>
-              <th>Начало</th>
-              <th>Минут</th>
-              <th>Зал</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="plays-body"></tbody>
-        </table>
+      <nav class="tabs" role="tablist">
+        <button class="tab is-active" role="tab" data-tab="plays" type="button">Спектакли</button>
+        <button class="tab" role="tab" data-tab="bookings" type="button">Брони</button>
+        <button class="tab" role="tab" data-tab="halls" type="button">Залы</button>
+      </nav>
+
+      <!-- Спектакли -->
+      <div id="tab-plays" class="tab-panel">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Название</th>
+                <th>Начало</th>
+                <th>Минут</th>
+                <th>Зал</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="plays-body"></tbody>
+          </table>
+        </div>
+
+        <form id="play-form" class="admin__form">
+          <h2 id="play-form-title">Новый спектакль</h2>
+          <div class="booking__grid">
+            <div class="field">
+              <label for="play-title-input">Название</label>
+              <input id="play-title-input" name="title" type="text" required>
+            </div>
+            <div class="field">
+              <label for="play-start">Дата и время</label>
+              <input id="play-start" name="start_time" type="datetime-local" required>
+            </div>
+            <div class="field">
+              <label for="play-duration">Длительность, мин</label>
+              <input id="play-duration" name="duration_minutes" type="number" min="1" step="1" required>
+            </div>
+            <div class="field">
+              <label for="play-hall">ID зала</label>
+              <input id="play-hall" name="hall_id" type="text" placeholder="hall-1" required>
+            </div>
+            <div class="field">
+              <label for="play-poster">URL постера</label>
+              <input id="play-poster" name="poster_url" type="text" placeholder="/images/plays/poster1.jpg">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="play-description">Описание</label>
+            <textarea id="play-description" name="description" rows="3"></textarea>
+          </div>
+
+          <div class="booking__summary">
+            <span id="play-form-mode" class="counter">Создание</span>
+            <span>
+              <button id="play-reset" class="btn-secondary" type="button">Очистить</button>
+              <button class="btn-primary" type="submit">Сохранить</button>
+            </span>
+          </div>
+
+          <p id="plays-alert" class="alert" role="status" aria-live="polite" hidden></p>
+        </form>
       </div>
 
-      <form id="play-form" class="admin__form">
-        <h2 id="form-title">Новый спектакль</h2>
+      <!-- Брони -->
+      <div id="tab-bookings" class="tab-panel" hidden>
         <div class="booking__grid">
           <div class="field">
-            <label for="title">Название</label>
-            <input id="title" name="title" type="text" required>
-          </div>
-          <div class="field">
-            <label for="start-time">Дата и время</label>
-            <input id="start-time" name="start_time" type="datetime-local" required>
-          </div>
-          <div class="field">
-            <label for="duration">Длительность, мин</label>
-            <input id="duration" name="duration_minutes" type="number" min="1" step="1" required>
-          </div>
-          <div class="field">
-            <label for="hall-id">ID зала</label>
-            <input id="hall-id" name="hall_id" type="text" placeholder="hall-1" required>
-          </div>
-          <div class="field">
-            <label for="poster-url">URL постера</label>
-            <input id="poster-url" name="poster_url" type="text" placeholder="/images/plays/poster1.jpg">
+            <label for="booking-play">Спектакль</label>
+            <select id="booking-play"></select>
           </div>
         </div>
 
-        <div class="field">
-          <label for="description">Описание</label>
-          <textarea id="description" name="description" rows="3"></textarea>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Имя</th>
+                <th>Фамилия</th>
+                <th>Email</th>
+                <th>Место</th>
+                <th>Статус</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="bookings-body"></tbody>
+          </table>
         </div>
 
-        <div class="booking__summary">
-          <span id="form-mode" class="counter">Создание</span>
-          <span>
-            <button id="reset-button" class="btn-secondary" type="button">Очистить</button>
-            <button class="btn-primary" type="submit">Сохранить</button>
-          </span>
+        <p id="bookings-alert" class="alert" role="status" aria-live="polite" hidden></p>
+      </div>
+
+      <!-- Залы -->
+      <div id="tab-halls" class="tab-panel" hidden>
+        <div class="admin__bar">
+          <h2>Залы</h2>
+          <button id="create-hall" class="btn-primary" type="button">Создать зал</button>
         </div>
 
-        <p id="panel-alert" class="alert" role="status" aria-live="polite" hidden></p>
-      </form>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Название</th>
+                <th>ID</th>
+                <th>Мест</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="halls-body"></tbody>
+          </table>
+        </div>
+
+        <section id="hall-editor" class="admin__form" hidden>
+          <h2 id="editor-title">Редактор зала</h2>
+
+          <div class="booking__grid">
+            <div class="field">
+              <label for="hall-name">Название</label>
+              <input id="hall-name" type="text">
+            </div>
+            <div class="field">
+              <label for="hall-bg">Фоновая картинка (URL)</label>
+              <input id="hall-bg" type="text" placeholder="/images/halls/bg1.png">
+            </div>
+            <div class="field">
+              <label for="hall-size">Размер стула: <span id="hall-size-value">40</span> px</label>
+              <input id="hall-size" type="range" min="10" max="120" step="1" value="40">
+            </div>
+          </div>
+
+          <div id="hall-canvas" class="hall__map hall__map--editor" role="group" aria-label="Редактор схемы зала"></div>
+
+          <div class="booking__summary">
+            <span class="counter">Клик по пустому месту — добавить стул, перетаскивание — сдвинуть, Delete — удалить выделенный</span>
+            <span>
+              <button id="delete-seat" class="btn-secondary" type="button">Удалить стул</button>
+              <button id="save-hall" class="btn-primary" type="button">Сохранить</button>
+            </span>
+          </div>
+
+          <p id="hall-alert" class="alert" role="status" aria-live="polite" hidden></p>
+        </section>
+      </div>
     </section>
   </main>
 
@@ -103,28 +193,55 @@
   <script>
     const API_BASE = 'https://d5dadoivk9ja0rq8oqsg.xxg4zr82.apigw.yandexcloud.net';
     const TOKEN_KEY = 'wt-admin-token';
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const VIEW_W = 1500;
+    const VIEW_H = 1000;
 
-    const views = {
-      login: document.getElementById('login-view'),
-      panel: document.getElementById('panel-view'),
-    };
+    const el = (id) => document.getElementById(id);
+
     const elements = {
-      loginForm: document.getElementById('login-form'),
-      loginAlert: document.getElementById('login-alert'),
-      logout: document.getElementById('logout-button'),
-      body: document.getElementById('plays-body'),
-      form: document.getElementById('play-form'),
-      formTitle: document.getElementById('form-title'),
-      formMode: document.getElementById('form-mode'),
-      reset: document.getElementById('reset-button'),
-      alert: document.getElementById('panel-alert'),
+      login: el('login-view'),
+      panel: el('panel-view'),
+      loginForm: el('login-form'),
+      loginAlert: el('login-alert'),
+      logout: el('logout-button'),
+      tabs: document.querySelectorAll('.tab'),
+
+      playsBody: el('plays-body'),
+      playForm: el('play-form'),
+      playFormTitle: el('play-form-title'),
+      playFormMode: el('play-form-mode'),
+      playReset: el('play-reset'),
+      playsAlert: el('plays-alert'),
+
+      bookingPlay: el('booking-play'),
+      bookingsBody: el('bookings-body'),
+      bookingsAlert: el('bookings-alert'),
+
+      hallsBody: el('halls-body'),
+      createHall: el('create-hall'),
+      editor: el('hall-editor'),
+      editorTitle: el('editor-title'),
+      hallName: el('hall-name'),
+      hallBg: el('hall-bg'),
+      hallSize: el('hall-size'),
+      hallSizeValue: el('hall-size-value'),
+      canvas: el('hall-canvas'),
+      deleteSeat: el('delete-seat'),
+      saveHall: el('save-hall'),
+      hallAlert: el('hall-alert'),
     };
 
     const state = {
       token: localStorage.getItem(TOKEN_KEY),
       plays: [],
-      editingId: null,
+      editingPlayId: null,
+      editor: { hallId: null, chairs: [], selectedId: null, size: 40, background: '' },
+      dragging: null,
+      suppressClick: false,
     };
+
+    /* ---------- инфраструктура ---------- */
 
     function showAlert(element, message, kind) {
       element.textContent = message;
@@ -137,8 +254,8 @@
     }
 
     function showView(name) {
-      views.login.hidden = name !== 'login';
-      views.panel.hidden = name !== 'panel';
+      elements.login.hidden = name !== 'login';
+      elements.panel.hidden = name !== 'panel';
     }
 
     async function request(method, route, body) {
@@ -166,7 +283,7 @@
 
     function logout(message) {
       state.token = null;
-      state.editingId = null;
+      state.editingPlayId = null;
       localStorage.removeItem(TOKEN_KEY);
       showView('login');
       if (message) {
@@ -187,8 +304,22 @@
       ].join('T');
     }
 
-    function renderTable() {
-      elements.body.replaceChildren();
+    function setTab(name) {
+      elements.tabs.forEach((tab) => tab.classList.toggle('is-active', tab.dataset.tab === name));
+      el('tab-plays').hidden = name !== 'plays';
+      el('tab-bookings').hidden = name !== 'bookings';
+      el('tab-halls').hidden = name !== 'halls';
+
+      if (name === 'bookings') loadBookingPlays();
+      if (name === 'halls') loadHalls();
+    }
+
+    elements.tabs.forEach((tab) => tab.addEventListener('click', () => setTab(tab.dataset.tab)));
+
+    /* ---------- спектакли ---------- */
+
+    function renderPlays() {
+      elements.playsBody.replaceChildren();
 
       if (state.plays.length === 0) {
         const row = document.createElement('tr');
@@ -196,24 +327,19 @@
         cell.colSpan = 5;
         cell.textContent = 'Спектаклей пока нет';
         row.append(cell);
-        elements.body.append(row);
+        elements.playsBody.append(row);
         return;
       }
 
       for (const play of state.plays) {
         const row = document.createElement('tr');
 
-        const title = document.createElement('td');
-        title.textContent = play.title;
-
-        const start = document.createElement('td');
-        start.textContent = formatDate(play.start_time_utc);
-
-        const duration = document.createElement('td');
-        duration.textContent = String(play.duration_minutes);
-
-        const hall = document.createElement('td');
-        hall.textContent = play.hall_id;
+        const cells = [play.title, formatDate(play.start_time_utc), String(play.duration_minutes), play.hall_id];
+        for (const value of cells) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.append(cell);
+        }
 
         const actions = document.createElement('td');
         const edit = document.createElement('button');
@@ -229,13 +355,17 @@
         remove.addEventListener('click', () => deletePlay(play));
 
         actions.append(edit, remove);
-        row.append(title, start, duration, hall, actions);
-        elements.body.append(row);
+        row.append(actions);
+        elements.playsBody.append(row);
       }
     }
 
-    function fillForm(play) {
-      const fields = elements.form.elements;
+    function playFields() {
+      return elements.playForm.elements;
+    }
+
+    function fillPlayForm(play) {
+      const fields = playFields();
       fields.title.value = play.title;
       fields.description.value = play.description || '';
       fields.start_time.value = toLocalInputValue(play.start_time_utc);
@@ -245,40 +375,454 @@
     }
 
     function editPlay(play) {
-      state.editingId = play.id;
-      elements.formTitle.textContent = 'Редактирование спектакля';
-      elements.formMode.textContent = `ID: ${play.id}`;
-      fillForm(play);
-      hideAlert(elements.alert);
-      elements.form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      state.editingPlayId = play.id;
+      elements.playFormTitle.textContent = 'Редактирование спектакля';
+      elements.playFormMode.textContent = `ID: ${play.id}`;
+      fillPlayForm(play);
+      hideAlert(elements.playsAlert);
+      elements.playForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    function resetForm() {
-      state.editingId = null;
-      elements.form.reset();
-      elements.formTitle.textContent = 'Новый спектакль';
-      elements.formMode.textContent = 'Создание';
-      hideAlert(elements.alert);
+    function resetPlayForm() {
+      state.editingPlayId = null;
+      elements.playForm.reset();
+      elements.playFormTitle.textContent = 'Новый спектакль';
+      elements.playFormMode.textContent = 'Создание';
+      hideAlert(elements.playsAlert);
     }
 
     async function deletePlay(play) {
-      if (!confirm(`Удалить спектакль «${play.title}»?`)) {
+      if (!confirm(`Удалить спектакль «${play.title}»? Активные брони будут отменены.`)) {
         return;
       }
 
       try {
         await request('DELETE', `/admin/plays/${encodeURIComponent(play.id)}`);
-        showAlert(elements.alert, 'Спектакль удалён', 'success');
+        showAlert(elements.playsAlert, 'Спектакль удалён, активные брони отменены', 'success');
         await loadPlays();
       } catch (error) {
-        showAlert(elements.alert, `Не удалось удалить: ${error.message}`, 'error');
+        showAlert(elements.playsAlert, `Не удалось удалить: ${error.message}`, 'error');
       }
     }
 
     async function loadPlays() {
       state.plays = await request('GET', '/admin/plays');
-      renderTable();
+      renderPlays();
+      return state.plays;
     }
+
+    elements.playForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const fields = playFields();
+      const payload = {
+        title: fields.title.value.trim(),
+        description: fields.description.value.trim(),
+        poster_url: fields.poster_url.value.trim(),
+        start_time_utc: new Date(fields.start_time.value).toISOString(),
+        duration_minutes: Number(fields.duration_minutes.value),
+        hall_id: fields.hall_id.value.trim(),
+      };
+
+      try {
+        if (state.editingPlayId) {
+          await request('PUT', `/admin/plays/${encodeURIComponent(state.editingPlayId)}`, payload);
+        } else {
+          await request('POST', '/admin/plays', payload);
+        }
+        resetPlayForm();
+        await loadPlays();
+        showAlert(elements.playsAlert, 'Сохранено', 'success');
+      } catch (error) {
+        showAlert(elements.playsAlert, `Не удалось сохранить: ${error.message}`, 'error');
+      }
+    });
+
+    elements.playReset.addEventListener('click', resetPlayForm);
+
+    /* ---------- брони ---------- */
+
+    async function loadBookingPlays() {
+      try {
+        const plays = await (state.plays.length ? Promise.resolve(state.plays) : loadPlays());
+        const current = elements.bookingPlay.value;
+
+        elements.bookingPlay.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '— выберите спектакль —';
+        elements.bookingPlay.append(placeholder);
+
+        for (const play of plays) {
+          const option = document.createElement('option');
+          option.value = play.id;
+          option.textContent = `${play.title} · ${formatDate(play.start_time_utc)}`;
+          elements.bookingPlay.append(option);
+        }
+
+        if (current) {
+          elements.bookingPlay.value = current;
+        }
+      } catch (error) {
+        showAlert(elements.bookingsAlert, `Не удалось загрузить спектакли: ${error.message}`, 'error');
+      }
+    }
+
+    function renderBookings(bookings) {
+      elements.bookingsBody.replaceChildren();
+
+      if (bookings.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 6;
+        cell.textContent = 'Активных броней нет';
+        row.append(cell);
+        elements.bookingsBody.append(row);
+        return;
+      }
+
+      for (const booking of bookings) {
+        const row = document.createElement('tr');
+        const values = [
+          booking.first_name || '—',
+          booking.last_name || '—',
+          booking.email || '—',
+          booking.chair_number === null ? '—' : `№${booking.chair_number}`,
+          booking.status,
+        ];
+        for (const value of values) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.append(cell);
+        }
+
+        const actions = document.createElement('td');
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn-secondary';
+        cancel.textContent = 'Отменить';
+        cancel.addEventListener('click', async () => {
+          if (!confirm('Отменить бронь?')) return;
+          try {
+            await request('DELETE', `/admin/bookings/${encodeURIComponent(booking.booking_id)}`);
+            await loadBookings(elements.bookingPlay.value);
+          } catch (error) {
+            showAlert(elements.bookingsAlert, `Не удалось отменить: ${error.message}`, 'error');
+          }
+        });
+        actions.append(cancel);
+        row.append(actions);
+        elements.bookingsBody.append(row);
+      }
+    }
+
+    async function loadBookings(playId) {
+      if (!playId) {
+        elements.bookingsBody.replaceChildren();
+        return;
+      }
+
+      try {
+        const bookings = await request('GET', `/admin/bookings?play_id=${encodeURIComponent(playId)}`);
+        renderBookings(bookings);
+        hideAlert(elements.bookingsAlert);
+      } catch (error) {
+        showAlert(elements.bookingsAlert, `Не удалось загрузить брони: ${error.message}`, 'error');
+      }
+    }
+
+    elements.bookingPlay.addEventListener('change', () => loadBookings(elements.bookingPlay.value));
+
+    /* ---------- залы ---------- */
+
+    function renderHalls() {
+      elements.hallsBody.replaceChildren();
+
+      if (state.halls.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 4;
+        cell.textContent = 'Залов пока нет';
+        row.append(cell);
+        elements.hallsBody.append(row);
+        return;
+      }
+
+      for (const hall of state.halls) {
+        const row = document.createElement('tr');
+        for (const value of [hall.name, hall.id, String(hall.chair_size)]) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.append(cell);
+        }
+
+        const actions = document.createElement('td');
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn-secondary';
+        edit.textContent = 'Редактировать';
+        edit.addEventListener('click', () => openHallEditor(hall));
+        actions.append(edit);
+        row.append(actions);
+        elements.hallsBody.append(row);
+      }
+    }
+
+    async function loadHalls() {
+      try {
+        state.halls = await request('GET', '/admin/halls');
+        renderHalls();
+      } catch (error) {
+        showAlert(elements.hallAlert, `Не удалось загрузить залы: ${error.message}`, 'error');
+      }
+    }
+
+    async function openHallEditor(hall) {
+      elements.editor.hidden = false;
+      hideAlert(elements.hallAlert);
+
+      state.editor = {
+        hallId: hall ? hall.id : null,
+        chairs: [],
+        selectedId: null,
+        size: hall ? hall.chair_size : 40,
+        background: hall ? hall.background_image_url : '',
+      };
+
+      elements.editorTitle.textContent = hall ? `Зал: ${hall.name}` : 'Новый зал';
+      elements.hallName.value = hall ? hall.name : '';
+      elements.hallBg.value = hall ? hall.background_image_url : '';
+      elements.hallSize.value = String(state.editor.size);
+      elements.hallSizeValue.textContent = String(state.editor.size);
+
+      if (hall) {
+        try {
+          const chairs = await request('GET', `/admin/halls/${encodeURIComponent(hall.id)}/chairs`);
+          state.editor.chairs = chairs.map((chair) => ({
+            id: chair.id,
+            number: Number(chair.number),
+            x: Number(chair.x),
+            y: Number(chair.y),
+          }));
+        } catch (error) {
+          showAlert(elements.hallAlert, `Не удалось загрузить стулья: ${error.message}`, 'error');
+        }
+      }
+
+      renderEditor();
+      elements.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    /* ---------- SVG-редактор ---------- */
+
+    function renderEditor() {
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${VIEW_W} ${VIEW_H}`);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svg.setAttribute('id', 'hall-svg');
+
+      if (state.editor.background) {
+        const image = document.createElementNS(SVG_NS, 'image');
+        image.setAttribute('href', state.editor.background);
+        image.setAttribute('x', '0');
+        image.setAttribute('y', '0');
+        image.setAttribute('width', String(VIEW_W));
+        image.setAttribute('height', String(VIEW_H));
+        image.setAttribute('preserveAspectRatio', 'none');
+        image.setAttribute('opacity', '0.35');
+        image.setAttribute('data-background', 'true');
+        svg.append(image);
+      }
+
+      const size = state.editor.size;
+      for (const chair of state.editor.chairs) {
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(chair.x - size / 2));
+        rect.setAttribute('y', String(chair.y - size / 2));
+        rect.setAttribute('width', String(size));
+        rect.setAttribute('height', String(size));
+        rect.setAttribute('rx', String(Math.max(4, size * 0.15)));
+        rect.setAttribute('class', chair.id === state.editor.selectedId ? 'seat seat--picked' : 'seat seat--free');
+        rect.setAttribute('data-chair-id', chair.id);
+
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('class', 'seat__number');
+        label.setAttribute('x', String(chair.x));
+        label.setAttribute('y', String(chair.y));
+        label.setAttribute('text-anchor', 'middle');
+        label.textContent = String(chair.number);
+
+        svg.append(rect, label);
+      }
+
+      elements.canvas.replaceChildren(svg);
+    }
+
+    function svgPoint(event) {
+      const svg = el('hall-svg');
+      const bounds = svg.getBoundingClientRect();
+      const x = ((event.clientX - bounds.left) / bounds.width) * VIEW_W;
+      const y = ((event.clientY - bounds.top) / bounds.height) * VIEW_H;
+      return {
+        x: Math.round(Math.min(VIEW_W, Math.max(0, x))),
+        y: Math.round(Math.min(VIEW_H, Math.max(0, y))),
+      };
+    }
+
+    function nextChairNumber() {
+      return state.editor.chairs.reduce((max, chair) => Math.max(max, chair.number), 0) + 1;
+    }
+
+    elements.canvas.addEventListener('click', (event) => {
+      if (state.suppressClick) {
+        state.suppressClick = false;
+        return;
+      }
+      if (event.target.closest('rect[data-chair-id]')) {
+        return;
+      }
+
+      const point = svgPoint(event);
+      const chair = { id: crypto.randomUUID(), number: nextChairNumber(), x: point.x, y: point.y };
+      state.editor.chairs.push(chair);
+      state.editor.selectedId = chair.id;
+      renderEditor();
+    });
+
+    elements.canvas.addEventListener('pointerdown', (event) => {
+      const rect = event.target.closest('rect[data-chair-id]');
+      if (!rect) {
+        return;
+      }
+
+      event.preventDefault();
+      state.editor.selectedId = rect.getAttribute('data-chair-id');
+      state.dragging = { id: state.editor.selectedId, moved: false };
+      renderEditor();
+    });
+
+    elements.canvas.addEventListener('pointermove', (event) => {
+      if (!state.dragging) {
+        return;
+      }
+
+      const chair = state.editor.chairs.find((item) => item.id === state.dragging.id);
+      if (!chair) {
+        return;
+      }
+
+      const point = svgPoint(event);
+      chair.x = point.x;
+      chair.y = point.y;
+      state.dragging.moved = true;
+      renderEditor();
+    });
+
+    function endDrag() {
+      if (!state.dragging) {
+        return;
+      }
+      if (state.dragging.moved) {
+        state.suppressClick = true;
+      }
+      state.dragging = null;
+    }
+
+    elements.canvas.addEventListener('pointerup', endDrag);
+    elements.canvas.addEventListener('pointerleave', endDrag);
+
+    function deleteSelectedChair() {
+      if (!state.editor.selectedId) {
+        return;
+      }
+      state.editor.chairs = state.editor.chairs.filter((chair) => chair.id !== state.editor.selectedId);
+      state.editor.selectedId = null;
+      renderEditor();
+    }
+
+    elements.deleteSeat.addEventListener('click', deleteSelectedChair);
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Delete' || elements.editor.hidden) {
+        return;
+      }
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
+        return;
+      }
+      deleteSelectedChair();
+    });
+
+    elements.hallSize.addEventListener('input', () => {
+      state.editor.size = Number(elements.hallSize.value);
+      elements.hallSizeValue.textContent = String(state.editor.size);
+      renderEditor();
+    });
+
+    elements.hallBg.addEventListener('input', () => {
+      state.editor.background = elements.hallBg.value.trim();
+      renderEditor();
+    });
+
+    elements.createHall.addEventListener('click', () => openHallEditor(null));
+
+    elements.saveHall.addEventListener('click', async () => {
+      const name = elements.hallName.value.trim();
+      if (!name) {
+        showAlert(elements.hallAlert, 'Введите название зала', 'error');
+        return;
+      }
+
+      const hallPayload = {
+        name,
+        background_image_url: elements.hallBg.value.trim(),
+        chair_size: state.editor.size,
+      };
+      const chairsPayload = {
+        chairs: state.editor.chairs.map((chair) => ({
+          id: chair.id,
+          number: chair.number,
+          x: chair.x,
+          y: chair.y,
+        })),
+      };
+
+      elements.saveHall.disabled = true;
+      showAlert(elements.hallAlert, 'Сохраняем…', null);
+
+      try {
+        if (!state.editor.hallId) {
+          const created = await request('POST', '/admin/halls', hallPayload);
+          state.editor.hallId = created.id;
+        } else {
+          await request('PUT', `/admin/halls/${encodeURIComponent(state.editor.hallId)}`, hallPayload);
+        }
+
+        const saved = await request(
+          'PUT',
+          `/admin/halls/${encodeURIComponent(state.editor.hallId)}/chairs`,
+          chairsPayload
+        );
+
+        if (Array.isArray(saved.chairs)) {
+          state.editor.chairs = saved.chairs.map((chair) => ({
+            id: chair.id,
+            number: Number(chair.number),
+            x: Number(chair.x),
+            y: Number(chair.y),
+          }));
+        }
+
+        renderEditor();
+        await loadHalls();
+        showAlert(elements.hallAlert, 'Зал сохранён', 'success');
+      } catch (error) {
+        showAlert(elements.hallAlert, `Не удалось сохранить зал: ${error.message}`, 'error');
+      } finally {
+        elements.saveHall.disabled = false;
+      }
+    });
+
+    /* ---------- старт ---------- */
 
     elements.loginForm.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -297,37 +841,6 @@
       }
     });
 
-    elements.form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-
-      const fields = elements.form.elements;
-      const payload = {
-        title: fields.title.value.trim(),
-        description: fields.description.value.trim(),
-        poster_url: fields.poster_url.value.trim(),
-        start_time_utc: new Date(fields.start_time.value).toISOString(),
-        duration_minutes: Number(fields.duration_minutes.value),
-        hall_id: fields.hall_id.value.trim(),
-      };
-
-      try {
-        if (state.editingId) {
-          await request('PUT', `/admin/plays/${encodeURIComponent(state.editingId)}`, payload);
-          showAlert(elements.alert, 'Спектакль обновлён', 'success');
-        } else {
-          await request('POST', '/admin/plays', payload);
-          showAlert(elements.alert, 'Спектакль создан', 'success');
-        }
-
-        resetForm();
-        await loadPlays();
-        showAlert(elements.alert, 'Сохранено', 'success');
-      } catch (error) {
-        showAlert(elements.alert, `Не удалось сохранить: ${error.message}`, 'error');
-      }
-    });
-
-    elements.reset.addEventListener('click', resetForm);
     elements.logout.addEventListener('click', () => logout());
 
     (async () => {
@@ -341,7 +854,7 @@
         await loadPlays();
       } catch (error) {
         if (error.message !== 'unauthorized') {
-          showAlert(elements.alert, `Не удалось загрузить список: ${error.message}`, 'error');
+          showAlert(elements.playsAlert, `Не удалось загрузить список: ${error.message}`, 'error');
         }
       }
     })();
