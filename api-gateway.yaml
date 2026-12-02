@@ -38,9 +38,8 @@ paths:
         "500":
           description: Внутренняя ошибка
       x-yc-apigateway-integration:
-        # Осталось подставить ID функции после её создания в консоли.
         type: cloud_functions
-        function_id: "<ID функции hold>"
+        function_id: "d4e19rnofmhcvvj1ct6n"
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
@@ -59,7 +58,7 @@ paths:
           description: Внутренняя ошибка
       x-yc-apigateway-integration:
         type: cloud_functions
-        function_id: "<ID функции cleanup>"
+        function_id: "d4eoernbq3b2n3h30e03"
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
