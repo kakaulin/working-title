@@ -1,0 +1,97 @@
+const { getDriver } = require('../db');
+
+// Выполняется один раз для инициализации схемы. IF NOT EXISTS делает скрипт безопасным при повторном запуске.
+const STATEMENTS = [
+  {
+    table: 'halls',
+    sql: `
+      CREATE TABLE IF NOT EXISTS halls (
+        id Utf8 NOT NULL,
+        name Utf8,
+        background_image_url Utf8,
+        chair_size Int32,
+        created_at Timestamp,
+        updated_at Timestamp,
+        PRIMARY KEY (id)
+      );`,
+  },
+  {
+    table: 'chairs',
+    sql: `
+      CREATE TABLE IF NOT EXISTS chairs (
+        id Utf8 NOT NULL,
+        hall_id Utf8,
+        number Int32,
+        x Int32,
+        y Int32,
+        is_deleted Bool,
+        created_at Timestamp,
+        updated_at Timestamp,
+        PRIMARY KEY (id),
+        INDEX idx_chairs_hall_id GLOBAL ON (hall_id)
+      );`,
+  },
+  {
+    table: 'plays',
+    sql: `
+      CREATE TABLE IF NOT EXISTS plays (
+        id Utf8 NOT NULL,
+        title Utf8,
+        description Utf8,
+        poster_url Utf8,
+        start_time_utc Timestamp,
+        duration_minutes Int32,
+        hall_id Utf8,
+        created_at Timestamp,
+        updated_at Timestamp,
+        PRIMARY KEY (id),
+        INDEX idx_plays_start_time_utc GLOBAL ON (start_time_utc)
+      );`,
+  },
+  {
+    table: 'bookings',
+    sql: `
+      CREATE TABLE IF NOT EXISTS bookings (
+        id Utf8 NOT NULL,
+        play_id Utf8,
+        chair_id Utf8,
+        first_name Utf8,
+        last_name Utf8,
+        email Utf8,
+        status Utf8,
+        hold_expires_at Timestamp,
+        cancel_token Utf8,
+        otp_code_hash Utf8,
+        otp_expires_at Timestamp,
+        session_id Utf8,
+        created_at Timestamp,
+        updated_at Timestamp,
+        PRIMARY KEY (id),
+        INDEX idx_bookings_play_id GLOBAL ON (play_id),
+        INDEX idx_bookings_chair_id GLOBAL ON (chair_id),
+        INDEX idx_bookings_email GLOBAL ON (email),
+        INDEX idx_bookings_cancel_token GLOBAL ON (cancel_token)
+      );`,
+  },
+];
+
+async function main() {
+  const driver = await getDriver();
+
+  try {
+    await driver.tableClient.withSession(async (session) => {
+      for (const { table, sql } of STATEMENTS) {
+        await session.executeQuery(sql);
+        console.log(`${table}: created or already exists`);
+      }
+    });
+    console.log('schema is ready');
+  } finally {
+    await driver.destroy();
+  }
+}
+
+main().catch((error) => {
+  console.error('failed to create tables:', error);
+  process.exitCode = 1;
+});

@@ -1,0 +1,19 @@
+node_modules/
+
+# секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+
+# временные файлы
+*.tmp
+*.temp
+*.log
+.tmp/
+.cache/
+
+# редакторы и ОС
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
