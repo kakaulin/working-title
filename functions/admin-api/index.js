@@ -59,11 +59,18 @@ const CANCEL_PLAY_BOOKINGS = `
   WHERE play_id = $play_id AND status IN ('HELD', 'CONFIRMED');
 `;
 
+// Внимание: при JOIN с алиасом таблицы YDB добавляет префикс к именам колонок
+// (b.first_name -> bFirstName), поэтому все поля алиасим явно.
 const LIST_BOOKINGS = `
   DECLARE $play_id AS Utf8;
 
-  SELECT b.id AS booking_id, b.first_name, b.last_name, b.email, b.status,
-         b.chair_id, c.number AS chair_number
+  SELECT b.id AS booking_id,
+         b.first_name AS first_name,
+         b.last_name AS last_name,
+         b.email AS email,
+         b.status AS status,
+         b.chair_id AS chair_id,
+         c.number AS chair_number
   FROM bookings AS b
   LEFT JOIN chairs AS c ON b.chair_id = c.id
   WHERE b.play_id = $play_id AND b.status IN ('HELD', 'CONFIRMED')

@@ -6,9 +6,10 @@ info:
 
 x-yc-apigateway:
   # Префлайт-запросы браузера обрабатывает сам шлюз, функции их не получают.
+  # PUT/DELETE нужны админке, иначе браузер рвёт запрос на preflight.
   cors:
     origin: "*"
-    methods: [GET, POST, OPTIONS]
+    methods: [GET, POST, PUT, DELETE, PATCH, OPTIONS]
     allowedHeaders: [Content-Type, Authorization]
 
 paths:
