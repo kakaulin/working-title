@@ -11,6 +11,8 @@
   - `POST /book` — отправка OTP-кода на email (nodemailer + Postbox)
   - `POST /confirm` — подтверждение брони по OTP, возвращает `cancel_token`
   - `POST /cancel` — отмена брони по токену
+  - `POST /admin-auth` — JWT для админки (пароль из `ADMIN_PASSWORD`)
+  - `GET|POST /admin/plays`, `PUT|DELETE /admin/plays/{id}` — CRUD спектаклей (`Authorization: Bearer <JWT>`)
 
 ## Структура
 
@@ -26,7 +28,9 @@ functions/              исходники Cloud Functions, общий package.j
   book/                 отправка OTP на email через Postbox
   confirm/              проверка OTP и подтверждение брони
   cancel/               отмена брони по токену
-  admin/                админские эндпоинты
+  admin-auth/           пароль → JWT на 24 часа
+  admin-api/            CRUD спектаклей по JWT
+  admin/                старый плейсхолдер (не используется)
   reminder/             фоновые напоминания
   scripts/
     create-tables.js    создание таблиц и индексов (запускается один раз)

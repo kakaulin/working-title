@@ -33,7 +33,7 @@ module.exports.handler = async (event, context) => {
     const input = parseInput(event);
     const driver = await getDriver();
     const code = crypto.randomInt(100000, 1000000).toString();
-    const codeHash = sha256(code);
+    const codeHash = otpHash(code);
     const now = new Date();
     const otpExpiresAt = new Date(now.getTime() + OTP_TTL_MINUTES * 60 * 1000);
 
@@ -143,8 +143,12 @@ class ApiError extends Error {
   }
 }
 
-function sha256(value) {
-  return crypto.createHash('sha256').update(value).digest('hex');
+function otpHash(code) {
+  const secret = process.env.OTP_SECRET;
+  if (!secret) {
+    throw new Error('OTP_SECRET должен быть задан в переменных окружения');
+  }
+  return crypto.createHmac('sha256', secret).update(code).digest('hex');
 }
 
 function getTransport() {

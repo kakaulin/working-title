@@ -72,7 +72,7 @@ async function confirmBookings(session, input, now) {
     if (!booking.otpExpiresAt || booking.otpExpiresAt.getTime() <= now.getTime()) {
       return failure(410, 'OTP_EXPIRED', 'Срок действия кода истёк, запросите новый');
     }
-    if (booking.otpCodeHash !== sha256(input.otp_code)) {
+    if (booking.otpCodeHash !== otpHash(input.otp_code)) {
       return failure(400, 'OTP_INVALID', 'Неверный код подтверждения');
     }
 
@@ -160,8 +160,12 @@ class ApiError extends Error {
   }
 }
 
-function sha256(value) {
-  return crypto.createHash('sha256').update(value).digest('hex');
+function otpHash(code) {
+  const secret = process.env.OTP_SECRET;
+  if (!secret) {
+    throw new Error('OTP_SECRET должен быть задан в переменных окружения');
+  }
+  return crypto.createHmac('sha256', secret).update(code).digest('hex');
 }
 
 async function readRows(result) {

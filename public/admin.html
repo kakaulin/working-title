@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Админка — Рабочее название</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="index.html">Рабочее название</a>
+  </header>
+
+  <main>
+    <!-- Вход -->
+    <section id="login-view" class="booking" hidden>
+      <h1>Админка</h1>
+      <form id="login-form">
+        <div class="booking__grid">
+          <div class="field">
+            <label for="password">Пароль</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+        </div>
+        <div class="booking__summary">
+          <span class="counter">Доступ только для администратора</span>
+          <button class="btn-primary" type="submit">Войти</button>
+        </div>
+        <p id="login-alert" class="alert" role="status" aria-live="polite" hidden></p>
+      </form>
+    </section>
+
+    <!-- Панель управления -->
+    <section id="panel-view" hidden>
+      <div class="admin__bar">
+        <h1>Спектакли</h1>
+        <button id="logout-button" class="btn-secondary" type="button">Выйти</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Название</th>
+              <th>Начало</th>
+              <th>Минут</th>
+              <th>Зал</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="plays-body"></tbody>
+        </table>
+      </div>
+
+      <form id="play-form" class="admin__form">
+        <h2 id="form-title">Новый спектакль</h2>
+        <div class="booking__grid">
+          <div class="field">
+            <label for="title">Название</label>
+            <input id="title" name="title" type="text" required>
+          </div>
+          <div class="field">
+            <label for="start-time">Дата и время</label>
+            <input id="start-time" name="start_time" type="datetime-local" required>
+          </div>
+          <div class="field">
+            <label for="duration">Длительность, мин</label>
+            <input id="duration" name="duration_minutes" type="number" min="1" step="1" required>
+          </div>
+          <div class="field">
+            <label for="hall-id">ID зала</label>
+            <input id="hall-id" name="hall_id" type="text" placeholder="hall-1" required>
+          </div>
+          <div class="field">
+            <label for="poster-url">URL постера</label>
+            <input id="poster-url" name="poster_url" type="text" placeholder="/images/plays/poster1.jpg">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="description">Описание</label>
+          <textarea id="description" name="description" rows="3"></textarea>
+        </div>
+
+        <div class="booking__summary">
+          <span id="form-mode" class="counter">Создание</span>
+          <span>
+            <button id="reset-button" class="btn-secondary" type="button">Очистить</button>
+            <button class="btn-primary" type="submit">Сохранить</button>
+          </span>
+        </div>
+
+        <p id="panel-alert" class="alert" role="status" aria-live="polite" hidden></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">Театр «Рабочее название»</footer>
+
+  <script>
+    const API_BASE = 'https://d5dadoivk9ja0rq8oqsg.xxg4zr82.apigw.yandexcloud.net';
+    const TOKEN_KEY = 'wt-admin-token';
+
+    const views = {
+      login: document.getElementById('login-view'),
+      panel: document.getElementById('panel-view'),
+    };
+    const elements = {
+      loginForm: document.getElementById('login-form'),
+      loginAlert: document.getElementById('login-alert'),
+      logout: document.getElementById('logout-button'),
+      body: document.getElementById('plays-body'),
+      form: document.getElementById('play-form'),
+      formTitle: document.getElementById('form-title'),
+      formMode: document.getElementById('form-mode'),
+      reset: document.getElementById('reset-button'),
+      alert: document.getElementById('panel-alert'),
+    };
+
+    const state = {
+      token: localStorage.getItem(TOKEN_KEY),
+      plays: [],
+      editingId: null,
+    };
+
+    function showAlert(element, message, kind) {
+      element.textContent = message;
+      element.className = kind ? `alert alert--${kind}` : 'alert';
+      element.hidden = false;
+    }
+
+    function hideAlert(element) {
+      element.hidden = true;
+    }
+
+    function showView(name) {
+      views.login.hidden = name !== 'login';
+      views.panel.hidden = name !== 'panel';
+    }
+
+    async function request(method, route, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (state.token) {
+        headers.Authorization = `Bearer ${state.token}`;
+      }
+
+      const response = await fetch(`${API_BASE}${route}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 401 && route !== '/admin-auth') {
+        logout('Сессия истекла, войдите заново');
+        throw new Error('unauthorized');
+      }
+      if (!response.ok) {
+        throw new Error(data.message || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    function logout(message) {
+      state.token = null;
+      state.editingId = null;
+      localStorage.removeItem(TOKEN_KEY);
+      showView('login');
+      if (message) {
+        showAlert(elements.loginAlert, message, 'error');
+      }
+    }
+
+    function formatDate(iso) {
+      return new Date(iso).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    function toLocalInputValue(iso) {
+      const date = new Date(iso);
+      const pad = (value) => String(value).padStart(2, '0');
+      return [
+        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+        `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+      ].join('T');
+    }
+
+    function renderTable() {
+      elements.body.replaceChildren();
+
+      if (state.plays.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 5;
+        cell.textContent = 'Спектаклей пока нет';
+        row.append(cell);
+        elements.body.append(row);
+        return;
+      }
+
+      for (const play of state.plays) {
+        const row = document.createElement('tr');
+
+        const title = document.createElement('td');
+        title.textContent = play.title;
+
+        const start = document.createElement('td');
+        start.textContent = formatDate(play.start_time_utc);
+
+        const duration = document.createElement('td');
+        duration.textContent = String(play.duration_minutes);
+
+        const hall = document.createElement('td');
+        hall.textContent = play.hall_id;
+
+        const actions = document.createElement('td');
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn-secondary';
+        edit.textContent = 'Изменить';
+        edit.addEventListener('click', () => editPlay(play));
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn-secondary';
+        remove.textContent = 'Удалить';
+        remove.addEventListener('click', () => deletePlay(play));
+
+        actions.append(edit, remove);
+        row.append(title, start, duration, hall, actions);
+        elements.body.append(row);
+      }
+    }
+
+    function fillForm(play) {
+      const fields = elements.form.elements;
+      fields.title.value = play.title;
+      fields.description.value = play.description || '';
+      fields.start_time.value = toLocalInputValue(play.start_time_utc);
+      fields.duration_minutes.value = String(play.duration_minutes);
+      fields.hall_id.value = play.hall_id;
+      fields.poster_url.value = play.poster_url || '';
+    }
+
+    function editPlay(play) {
+      state.editingId = play.id;
+      elements.formTitle.textContent = 'Редактирование спектакля';
+      elements.formMode.textContent = `ID: ${play.id}`;
+      fillForm(play);
+      hideAlert(elements.alert);
+      elements.form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function resetForm() {
+      state.editingId = null;
+      elements.form.reset();
+      elements.formTitle.textContent = 'Новый спектакль';
+      elements.formMode.textContent = 'Создание';
+      hideAlert(elements.alert);
+    }
+
+    async function deletePlay(play) {
+      if (!confirm(`Удалить спектакль «${play.title}»?`)) {
+        return;
+      }
+
+      try {
+        await request('DELETE', `/admin/plays/${encodeURIComponent(play.id)}`);
+        showAlert(elements.alert, 'Спектакль удалён', 'success');
+        await loadPlays();
+      } catch (error) {
+        showAlert(elements.alert, `Не удалось удалить: ${error.message}`, 'error');
+      }
+    }
+
+    async function loadPlays() {
+      state.plays = await request('GET', '/admin/plays');
+      renderTable();
+    }
+
+    elements.loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      hideAlert(elements.loginAlert);
+
+      try {
+        const data = await request('POST', '/admin-auth', {
+          password: elements.loginForm.elements.password.value,
+        });
+        state.token = data.token;
+        localStorage.setItem(TOKEN_KEY, data.token);
+        showView('panel');
+        await loadPlays();
+      } catch (error) {
+        showAlert(elements.loginAlert, 'Неверный пароль', 'error');
+      }
+    });
+
+    elements.form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const fields = elements.form.elements;
+      const payload = {
+        title: fields.title.value.trim(),
+        description: fields.description.value.trim(),
+        poster_url: fields.poster_url.value.trim(),
+        start_time_utc: new Date(fields.start_time.value).toISOString(),
+        duration_minutes: Number(fields.duration_minutes.value),
+        hall_id: fields.hall_id.value.trim(),
+      };
+
+      try {
+        if (state.editingId) {
+          await request('PUT', `/admin/plays/${encodeURIComponent(state.editingId)}`, payload);
+          showAlert(elements.alert, 'Спектакль обновлён', 'success');
+        } else {
+          await request('POST', '/admin/plays', payload);
+          showAlert(elements.alert, 'Спектакль создан', 'success');
+        }
+
+        resetForm();
+        await loadPlays();
+        showAlert(elements.alert, 'Сохранено', 'success');
+      } catch (error) {
+        showAlert(elements.alert, `Не удалось сохранить: ${error.message}`, 'error');
+      }
+    });
+
+    elements.reset.addEventListener('click', resetForm);
+    elements.logout.addEventListener('click', () => logout());
+
+    (async () => {
+      if (!state.token) {
+        showView('login');
+        return;
+      }
+
+      showView('panel');
+      try {
+        await loadPlays();
+      } catch (error) {
+        if (error.message !== 'unauthorized') {
+          showAlert(elements.alert, `Не удалось загрузить список: ${error.message}`, 'error');
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

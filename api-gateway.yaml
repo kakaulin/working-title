@@ -61,6 +61,137 @@ paths:
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
+  /admin-auth:
+    post:
+      operationId: adminAuth
+      summary: Получить JWT для админки
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminAuthRequest"
+      responses:
+        "200":
+          description: Токен на 24 часа
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuthResponse"
+        "400":
+          description: Пароль не передан
+        "401":
+          description: Неверный пароль
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4eiquftsqql32j7b1o3"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /admin/plays:
+    get:
+      operationId: adminListPlays
+      summary: Все спектакли, включая прошедшие
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Список спектаклей
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Play"
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+    post:
+      operationId: adminCreatePlay
+      summary: Создать спектакль
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayInput"
+      responses:
+        "200":
+          description: Спектакль создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Play"
+        "400":
+          description: Неверные данные
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
+  /admin/plays/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: adminUpdatePlay
+      summary: Обновить спектакль
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayInput"
+      responses:
+        "200":
+          description: Спектакль обновлён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Play"
+        "400":
+          description: Неверные данные
+        "401":
+          description: Нет или истёк токен
+        "404":
+          description: Спектакль не найден
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+    delete:
+      operationId: adminDeletePlay
+      summary: Удалить спектакль
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Спектакль удалён
+        "401":
+          description: Нет или истёк токен
+        "404":
+          description: Спектакль не найден
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
   /book:
     post:
       operationId: book
@@ -188,6 +319,11 @@ paths:
         service_account_id: "ajeonlnadbp2t90etr38"
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     Play:
       type: object
@@ -333,3 +469,33 @@ components:
           type: string
         cancelled:
           type: boolean
+    AdminAuthRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+    AdminAuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        expires_in:
+          type: string
+    PlayInput:
+      type: object
+      required: [title, start_time_utc, duration_minutes, hall_id]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        poster_url:
+          type: string
+        start_time_utc:
+          type: string
+          format: date-time
+        duration_minutes:
+          type: integer
+        hall_id:
+          type: string
