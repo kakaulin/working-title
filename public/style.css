@@ -29,15 +29,127 @@
   box-sizing: border-box;
 }
 
+/* ---------- Шрифты ---------- */
+
+/* Druk Cyr — заголовки */
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-MediumItalic.ttf') format('truetype');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-BoldItalic.ttf') format('truetype');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-Heavy.ttf') format('truetype');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-HeavyItalic.ttf') format('truetype');
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-Super.ttf') format('truetype');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Druk Cyr';
+  src: url('fonts/druk/DrukCyr-SuperItalic.ttf') format('truetype');
+  font-weight: 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Golos UI — основной текст */
+@font-face {
+  font-family: 'Golos UI';
+  src: url('fonts/golos/Golos-UI_Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Golos UI';
+  src: url('fonts/golos/Golos-UI_Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Golos UI';
+  src: url('fonts/golos/Golos-UI_Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Golos UI', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.title,
+.logo {
+  font-family: 'Druk Cyr', 'Arial Black', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: 'Golos UI', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 main {

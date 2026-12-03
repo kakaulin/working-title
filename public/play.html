@@ -1,12 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -257,12 +254,17 @@
 
       // Зоны (сцена, вход) под стульями
       for (const zone of state.zones) {
+        const inset = 4;
         const rect = document.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(zone.grid_x * cellSize));
-        rect.setAttribute('y', String(zone.grid_y * cellSize));
-        rect.setAttribute('width', String(zone.width * cellSize));
-        rect.setAttribute('height', String(zone.height * cellSize));
+        rect.setAttribute('x', String(zone.grid_x * cellSize + inset));
+        rect.setAttribute('y', String(zone.grid_y * cellSize + inset));
+        rect.setAttribute('width', String(zone.width * cellSize - inset * 2));
+        rect.setAttribute('height', String(zone.height * cellSize - inset * 2));
+        rect.setAttribute('rx', '4');
+        rect.setAttribute('ry', '4');
         rect.setAttribute('fill', zone.color);
+        rect.setAttribute('stroke', '#52525b');
+        rect.setAttribute('stroke-width', '1');
         rect.setAttribute('class', 'hall-zone');
         svg.append(rect);
 
@@ -270,6 +272,7 @@
         label.setAttribute('x', String(zone.grid_x * cellSize + (zone.width * cellSize) / 2));
         label.setAttribute('y', String(zone.grid_y * cellSize + (zone.height * cellSize) / 2));
         label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('dominant-baseline', 'central');
         label.setAttribute('class', 'hall-zone__label');
         label.textContent = zone.label;
         svg.append(label);

@@ -4,9 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Админка — Рабочее название</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -765,22 +762,41 @@
       // Зоны под стульями
       for (const zone of zones) {
         const selected = selection.has(`zone:${zone.id}`);
+        const inset = 4;
         const rect = document.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(zone.grid_x * CELL));
-        rect.setAttribute('y', String(zone.grid_y * CELL));
-        rect.setAttribute('width', String(zone.width * CELL));
-        rect.setAttribute('height', String(zone.height * CELL));
+        rect.setAttribute('x', String(zone.grid_x * CELL + inset));
+        rect.setAttribute('y', String(zone.grid_y * CELL + inset));
+        rect.setAttribute('width', String(zone.width * CELL - inset * 2));
+        rect.setAttribute('height', String(zone.height * CELL - inset * 2));
+        rect.setAttribute('rx', '4');
+        rect.setAttribute('ry', '4');
         rect.setAttribute('fill', zone.color);
+        rect.setAttribute('stroke', '#52525b');
+        rect.setAttribute('stroke-width', '1');
         rect.setAttribute('data-object', `zone:${zone.id}`);
         rect.setAttribute('class', `grid-zone${selected ? ' is-selected' : ''}`);
+        rect.addEventListener('pointerdown', (event) => {
+          // Клик по зоне не должен проваливаться на сетку: иначе он ставит стул/начинает рисование.
+          event.stopPropagation();
+        });
+        rect.addEventListener('click', (event) => {
+          event.stopPropagation();
+          handleZoneClick(zone, event);
+        });
         svg.append(rect);
 
         const label = document.createElementNS(SVG_NS, 'text');
         label.setAttribute('x', String(zone.grid_x * CELL + (zone.width * CELL) / 2));
         label.setAttribute('y', String(zone.grid_y * CELL + (zone.height * CELL) / 2));
         label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('dominant-baseline', 'central');
         label.setAttribute('class', 'grid-zone__label');
         label.textContent = zone.label;
+        label.addEventListener('pointerdown', (event) => event.stopPropagation());
+        label.addEventListener('click', (event) => {
+          event.stopPropagation();
+          handleZoneClick(zone, event);
+        });
         svg.append(label);
       }
 
@@ -1005,6 +1021,22 @@
       }
       zone.label = label.trim() || zone.label;
       renderEditor();
+    }
+
+    // Клик по зоне: в режиме выделения — выделить, с инструментом «Зона» — переименовать.
+    function handleZoneClick(zone, event) {
+      if (event && event.detail > 1) {
+        return; // второй клик двойного клика не должен открывать второй prompt
+      }
+
+      if (state.editor.selectMode) {
+        toggleSelection({ type: 'zone', key: `zone:${zone.id}`, item: zone });
+        return;
+      }
+
+      if (state.editor.tool === 'zone') {
+        renameZone(zone);
+      }
     }
 
     function nextRowLabel() {
@@ -1317,23 +1349,15 @@
 
     window.addEventListener('pointerup', finishDrag);
 
+    // Двойной клик по ряду — переименование (зоны переименовываются обычным кликом).
     elements.canvas.addEventListener('dblclick', (event) => {
       const point = cellFromEvent(event);
-      const zone = zoneAt(point.x, point.y);
-      if (zone) {
-        event.preventDefault();
-        renameZone(zone);
-        return;
-      }
       const row = rowAt(point.x, point.y);
       if (row) {
         event.preventDefault();
         renameRow(row);
       }
     });
-
-    // pointerup на window: зона должна завершиться, даже если мышь отпустили за пределами холста.
-    window.addEventListener('pointerup', finishDrag);
 
     /* ---------- сохранение зала ---------- */
 
