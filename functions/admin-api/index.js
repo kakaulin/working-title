@@ -129,7 +129,7 @@ const UPDATE_HALL = `
 
 const LIST_CHAIRS = `
   DECLARE $hall_id AS Utf8;
-  SELECT id, number, grid_x, grid_y FROM chairs
+  SELECT id, number, label, grid_x, grid_y FROM chairs
   WHERE hall_id = $hall_id AND is_deleted = false
   ORDER BY number;
 `;
@@ -138,12 +138,39 @@ const UPSERT_CHAIR = `
   DECLARE $id AS Utf8;
   DECLARE $hall_id AS Utf8;
   DECLARE $number AS Int32;
+  DECLARE $label AS Utf8;
   DECLARE $grid_x AS Int32;
   DECLARE $grid_y AS Int32;
   DECLARE $now AS Timestamp;
 
-  UPSERT INTO chairs (id, hall_id, number, grid_x, grid_y, is_deleted, created_at, updated_at)
-  VALUES ($id, $hall_id, $number, $grid_x, $grid_y, false, $now, $now);
+  UPSERT INTO chairs (id, hall_id, number, label, grid_x, grid_y, is_deleted, created_at, updated_at)
+  VALUES ($id, $hall_id, $number, $label, $grid_x, $grid_y, false, $now, $now);
+`;
+
+const LIST_ROWS = `
+  DECLARE $hall_id AS Utf8;
+  SELECT id, label, grid_x, grid_y, width, height FROM rows
+  WHERE hall_id = $hall_id
+  ORDER BY grid_y, grid_x;
+`;
+
+const UPSERT_ROW = `
+  DECLARE $id AS Utf8;
+  DECLARE $hall_id AS Utf8;
+  DECLARE $label AS Utf8;
+  DECLARE $grid_x AS Int32;
+  DECLARE $grid_y AS Int32;
+  DECLARE $width AS Int32;
+  DECLARE $height AS Int32;
+  DECLARE $now AS Timestamp;
+
+  UPSERT INTO rows (id, hall_id, label, grid_x, grid_y, width, height, created_at, updated_at)
+  VALUES ($id, $hall_id, $label, $grid_x, $grid_y, $width, $height, $now, $now);
+`;
+
+const DELETE_ROW = `
+  DECLARE $id AS Utf8;
+  DELETE FROM rows WHERE id = $id;
 `;
 
 const LIST_ZONES = `
@@ -215,6 +242,8 @@ module.exports.handler = async (event, context) => {
         'chairs:PUT': saveChairs,
         'zones:GET': listZones,
         'zones:PUT': saveZones,
+        'rows:GET': listRows,
+        'rows:PUT': saveRows,
       },
     };
 
@@ -497,6 +526,7 @@ async function saveChairs({ driver, event, id }) {
               $id: TypedValues.utf8(chair.id),
               $hall_id: TypedValues.utf8(id),
               $number: TypedValues.int32(chair.number),
+              $label: TypedValues.utf8(chair.label),
               $grid_x: TypedValues.int32(chair.grid_x),
               $grid_y: TypedValues.int32(chair.grid_y),
               $now: TypedValues.timestamp(now),
@@ -595,6 +625,70 @@ async function saveZones({ driver, event, id }) {
   return respond(200, { saved: true, zones: zones.map(toZone) });
 }
 
+async function listRows({ driver, id }) {
+  if (!id) {
+    throw httpError(400, 'INVALID_INPUT', 'Не указан id зала');
+  }
+  const rows = await driver.queryClient.do({
+    fn: async (session) =>
+      readRows(await session.execute({ text: LIST_ROWS, parameters: { $hall_id: TypedValues.utf8(id) } })),
+  });
+  return respond(200, rows.map(toRow));
+}
+
+// Массовое сохранение рядов: присланные создаются/обновляются, отсутствующие удаляются.
+async function saveRows({ driver, event, id }) {
+  if (!id) {
+    throw httpError(400, 'INVALID_INPUT', 'Не указан id зала');
+  }
+
+  const incoming = parseRowsInput(parseBody(event));
+  const now = new Date();
+
+  await driver.queryClient.doTx({
+    fn: async (session) => {
+      const existing = await readRows(
+        await session.execute({ text: LIST_ROWS, parameters: { $hall_id: TypedValues.utf8(id) } })
+      );
+
+      const incomingIds = new Set(incoming.map((row) => row.id));
+
+      for (const row of incoming) {
+        await (
+          await session.execute({
+            text: UPSERT_ROW,
+            parameters: {
+              $id: TypedValues.utf8(row.id),
+              $hall_id: TypedValues.utf8(id),
+              $label: TypedValues.utf8(row.label),
+              $grid_x: TypedValues.int32(row.grid_x),
+              $grid_y: TypedValues.int32(row.grid_y),
+              $width: TypedValues.int32(row.width),
+              $height: TypedValues.int32(row.height),
+              $now: TypedValues.timestamp(now),
+            },
+          })
+        ).opFinished;
+      }
+
+      for (const row of existing.filter((item) => !incomingIds.has(item.id))) {
+        await (
+          await session.execute({
+            text: DELETE_ROW,
+            parameters: { $id: TypedValues.utf8(row.id) },
+          })
+        ).opFinished;
+      }
+    },
+  });
+
+  const rows = await driver.queryClient.do({
+    fn: async (session) =>
+      readRows(await session.execute({ text: LIST_ROWS, parameters: { $hall_id: TypedValues.utf8(id) } })),
+  });
+  return respond(200, { saved: true, rows: rows.map(toRow) });
+}
+
 /* ---------------- валидация и преобразования ---------------- */
 
 function parsePlayInput(body) {
@@ -667,12 +761,48 @@ function parseChairsInput(body) {
     }
 
     const number = Number(chair.number);
+    const label = typeof chair.label === 'string' && chair.label.trim() ? chair.label.trim() : `О${number}`;
     return {
       id,
       number: Number.isInteger(number) && number > 0 ? number : index + 1,
+      label,
       grid_x: gridX,
       grid_y: gridY,
     };
+  });
+}
+
+function parseRowsInput(body) {
+  const list = Array.isArray(body.rows) ? body.rows : Array.isArray(body) ? body : null;
+  if (!list) {
+    throw httpError(400, 'INVALID_INPUT', 'Ожидается массив рядов в поле rows');
+  }
+
+  const seen = new Set();
+  return list.map((row) => {
+    const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim() : randomUUID();
+    if (seen.has(id)) {
+      throw httpError(400, 'INVALID_INPUT', `Дублирующийся ряд ${id}`);
+    }
+    seen.add(id);
+
+    const label = typeof row.label === 'string' ? row.label.trim() : '';
+    if (!label) {
+      throw httpError(400, 'INVALID_INPUT', 'Поле label у ряда обязательно');
+    }
+
+    const gridX = Number(row.grid_x);
+    const gridY = Number(row.grid_y);
+    const width = Number(row.width);
+    const height = Number(row.height);
+    if (![gridX, gridY, width, height].every((value) => Number.isInteger(value))) {
+      throw httpError(400, 'INVALID_INPUT', 'Координаты и размеры ряда должны быть целыми числами');
+    }
+    if (gridX < 0 || gridY < 0 || width < 1 || height < 1) {
+      throw httpError(400, 'INVALID_INPUT', 'Координаты ряда не могут быть отрицательными, размер — меньше 1');
+    }
+
+    return { id, label, grid_x: gridX, grid_y: gridY, width, height };
   });
 }
 
@@ -761,8 +891,20 @@ function toChair(row) {
   return {
     id: row.id,
     number: Number(row.number),
+    label: row.label,
     grid_x: Number(row.gridX),
     grid_y: Number(row.gridY),
+  };
+}
+
+function toRow(row) {
+  return {
+    id: row.id,
+    label: row.label,
+    grid_x: Number(row.gridX),
+    grid_y: Number(row.gridY),
+    width: Number(row.width),
+    height: Number(row.height),
   };
 }
 

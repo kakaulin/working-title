@@ -23,10 +23,11 @@
 
 - спектакли: `GET|POST /admin/plays`, `PUT|DELETE /admin/plays/{id}` (удаление каскадно отменяет брони; смена зала запрещена, пока у спектакля есть брони — `HALL_CHANGE_FORBIDDEN`);
 - брони: `GET /admin/bookings?play_id=`, `DELETE /admin/bookings/{id}`;
-- залы и стулья: `GET|POST /admin/halls`, `PUT /admin/halls/{id}`, `GET|PUT /admin/halls/{id}/chairs` (массовое сохранение, soft delete, защита от удаления занятого стула);
-- зоны зала: `GET|PUT /admin/halls/{id}/zones` (массовое сохранение, отсутствующие удаляются).
+- залы и стулья: `GET|POST /admin/halls`, `PUT /admin/halls/{id}`, `GET|PUT /admin/halls/{id}/chairs` (массовое сохранение, soft delete, защита от удаления занятого стула; у стула есть `number` для сортировки и `label` вида «А1»/«О5»);
+- зоны зала: `GET|PUT /admin/halls/{id}/zones` (массовое сохранение, отсутствующие удаляются);
+- ряды зала: `GET|PUT /admin/halls/{id}/rows` (прямоугольники-ряды, видны только админу; по ним считается `label` стула).
 
-Зал описывается сеткой `grid_cols × grid_rows` (по умолчанию 30×20). Стул занимает одну ячейку (`grid_x`, `grid_y`), зона — прямоугольник (`grid_x`, `grid_y`, `width`, `height`, `label`, `color`). Фоновых картинок нет: публичная схема рисуется из сетки.
+Зал описывается сеткой `grid_cols × grid_rows` (по умолчанию 30×20). Стул занимает одну ячейку (`grid_x`, `grid_y`), зона — прямоугольник (`grid_x`, `grid_y`, `width`, `height`, `label`, `color`). Ряд — тоже прямоугольник (`label`), но без цвета и с пунктирной рамкой в редакторе. Стул внутри ряда получает `<label ряда><номер по порядку>`, вне рядов — `О1, О2…`. Фоновых картинок нет: публичная схема рисуется из сетки.
 
 ## Структура
 
@@ -47,6 +48,7 @@ functions/              Cloud Functions, общий package.json
   scripts/
     create-tables.js    создание таблиц и индексов
     migrate-grid.js     разовая миграция на сеточную модель (grid_*, таблица zones)
+    migrate-rows.js     разовая миграция рядов: таблица rows + колонка chairs.label
     seed.js             тестовые данные
 .github/workflows/      деплой public/ на GitHub Pages
 ```

@@ -19,7 +19,8 @@ const SELECT_REMINDERS = `
          b.play_id AS play_id,
          p.title AS title,
          p.start_time_utc AS start_time,
-         c.number AS chair_number
+         c.number AS chair_number,
+         c.label AS chair_label
   FROM bookings AS b
   JOIN plays AS p ON b.play_id = p.id
   LEFT JOIN chairs AS c ON b.chair_id = c.id
@@ -121,6 +122,7 @@ function groupByEmailAndPlay(rows) {
       bookingId: row.bookingId,
       cancelToken: row.cancelToken,
       chairNumber: row.chairNumber,
+      chairLabel: row.chairLabel,
     });
   }
 
@@ -166,7 +168,12 @@ function formatDate(value) {
 
 function seatsOf(group) {
   return group.bookings
-    .map((booking) => (booking.chairNumber === null || booking.chairNumber === undefined ? null : `№${booking.chairNumber}`))
+    .map((booking) => {
+      if (booking.chairLabel) {
+        return `№${booking.chairLabel}`;
+      }
+      return booking.chairNumber === null || booking.chairNumber === undefined ? null : `№${booking.chairNumber}`;
+    })
     .filter(Boolean)
     .join(', ');
 }

@@ -432,6 +432,58 @@ paths:
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
+  /admin/halls/{id}/rows:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: adminListRows
+      summary: Ряды зала
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Ряды
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Row"
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+    put:
+      operationId: adminSaveRows
+      summary: Массовое сохранение рядов
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RowsBody"
+      responses:
+        "200":
+          description: Ряды сохранены
+        "400":
+          description: Неверные данные
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
   /book:
     post:
       operationId: book
@@ -779,6 +831,8 @@ components:
           type: string
         number:
           type: integer
+        label:
+          type: string
         grid_x:
           type: integer
         grid_y:
@@ -791,6 +845,8 @@ components:
           type: string
         number:
           type: integer
+        label:
+          type: string
         grid_x:
           type: integer
         grid_y:
@@ -846,3 +902,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ZoneInput"
+    Row:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        grid_x:
+          type: integer
+        grid_y:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+    RowInput:
+      type: object
+      required: [label, grid_x, grid_y, width, height]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        grid_x:
+          type: integer
+        grid_y:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+    RowsBody:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowInput"

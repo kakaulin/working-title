@@ -365,7 +365,7 @@ a {
 .seat__number {
   fill: var(--seat-label);
   font-family: inherit;
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
   text-anchor: middle;
   dominant-baseline: central;
@@ -687,6 +687,29 @@ a {
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Ряды: видны только в админке, пунктиром */
+.grid-row {
+  fill: none;
+  stroke: #a1a1aa;
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+  pointer-events: none;
+}
+
+.grid-row--preview {
+  stroke: var(--primary);
+  opacity: 0.7;
+}
+
+.grid-row__label {
+  fill: #a1a1aa;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
   pointer-events: none;
   user-select: none;
 }

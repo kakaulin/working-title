@@ -22,6 +22,7 @@ const STATEMENTS = [
         id Utf8 NOT NULL,
         hall_id Utf8,
         number Int32,
+        label Utf8,
         grid_x Int32,
         grid_y Int32,
         is_deleted Bool,
@@ -29,6 +30,23 @@ const STATEMENTS = [
         updated_at Timestamp,
         PRIMARY KEY (id),
         INDEX idx_chairs_hall_id GLOBAL ON (hall_id)
+      );`,
+  },
+  {
+    table: 'rows',
+    sql: `
+      CREATE TABLE IF NOT EXISTS rows (
+        id Utf8 NOT NULL,
+        hall_id Utf8,
+        label Utf8,
+        grid_x Int32,
+        grid_y Int32,
+        width Int32,
+        height Int32,
+        created_at Timestamp,
+        updated_at Timestamp,
+        PRIMARY KEY (id),
+        INDEX idx_rows_hall_id GLOBAL ON (hall_id)
       );`,
   },
   {

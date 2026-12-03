@@ -175,6 +175,7 @@
           <div class="grid-toolbar" role="toolbar" aria-label="Инструменты редактора">
             <button class="tool is-active" type="button" data-tool="chair">Стул</button>
             <button class="tool" type="button" data-tool="zone">Зона</button>
+            <button class="tool" type="button" data-tool="row">Ряд</button>
             <button class="tool" type="button" data-tool="eraser">Ластик</button>
             <span class="counter">Стульев: <strong id="chair-count">0</strong> · Зон: <strong id="zone-count">0</strong></span>
           </div>
@@ -242,9 +243,10 @@
     };
 
     const HINTS = {
-      chair: 'Клик по клетке ставит стул.',
-      zone: 'Зажмите и потяните по клеткам, чтобы нарисовать зону.',
-      eraser: 'Клик по клетке удаляет стул или зону.',
+      chair: 'Клик по клетке ставит стул. Внутри ряда стул получает имя «А1», вне рядов — «О1».',
+      zone: 'Зажмите и потяните по клеткам, чтобы нарисовать зону (видна гостям).',
+      row: 'Зажмите и потяните, чтобы нарисовать ряд (виден только админу, пунктиром).',
+      eraser: 'Клик по клетке удаляет стул, затем зону, затем ряд.',
     };
 
     const state = {
@@ -257,6 +259,7 @@
         rows: 20,
         chairs: [],
         zones: [],
+        rowsData: [],
         tool: 'chair',
         drag: null,
       },
@@ -611,6 +614,7 @@
         rows: hall ? hall.grid_rows : 20,
         chairs: [],
         zones: [],
+        rowsData: [],
         tool: 'chair',
         drag: null,
       };
@@ -623,17 +627,20 @@
 
       if (hall) {
         try {
-          const [chairs, zones] = await Promise.all([
+          const [chairs, zones, rowsData] = await Promise.all([
             request('GET', `/admin/halls/${encodeURIComponent(hall.id)}/chairs`),
             request('GET', `/admin/halls/${encodeURIComponent(hall.id)}/zones`),
+            request('GET', `/admin/halls/${encodeURIComponent(hall.id)}/rows`),
           ]);
           state.editor.chairs = chairs.map((chair) => ({
             id: chair.id,
             number: Number(chair.number),
+            label: chair.label,
             grid_x: Number(chair.grid_x),
             grid_y: Number(chair.grid_y),
           }));
           state.editor.zones = zones.map((zone) => ({ ...zone }));
+          state.editor.rowsData = rowsData.map((row) => ({ ...row }));
         } catch (error) {
           showAlert(elements.hallAlert, `Не удалось загрузить схему зала: ${error.message}`, 'error');
         }
@@ -672,7 +679,7 @@
     elements.tools.forEach((button) => button.addEventListener('click', () => setTool(button.dataset.tool)));
 
     function renderEditor() {
-      const { cols, rows, chairs, zones, drag } = state.editor;
+      const { cols, rows, chairs, zones, rowsData, drag } = state.editor;
       const width = cols * CELL;
       const height = rows * CELL;
 
@@ -707,6 +714,24 @@
         line.setAttribute('y2', String(row * CELL));
         line.setAttribute('class', 'grid-line');
         svg.append(line);
+      }
+
+      // Ряды — пунктиром, поверх сетки, под зонами и стульями
+      for (const row of rowsData) {
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(row.grid_x * CELL));
+        rect.setAttribute('y', String(row.grid_y * CELL));
+        rect.setAttribute('width', String(row.width * CELL));
+        rect.setAttribute('height', String(row.height * CELL));
+        rect.setAttribute('class', 'grid-row');
+        svg.append(rect);
+
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('x', String(row.grid_x * CELL + 6));
+        label.setAttribute('y', String(row.grid_y * CELL + 16));
+        label.setAttribute('class', 'grid-row__label');
+        label.textContent = row.label;
+        svg.append(label);
       }
 
       // Зоны под стульями
@@ -745,11 +770,11 @@
         label.setAttribute('y', String(chair.grid_y * CELL + CELL / 2));
         label.setAttribute('text-anchor', 'middle');
         label.setAttribute('class', 'seat__number');
-        label.textContent = String(chair.number);
+        label.textContent = chair.label || String(chair.number);
         svg.append(label);
       }
 
-      // Предпросмотр зоны при протягивании
+      // Предпросмотр зоны/ряда при протягивании
       if (drag) {
         const x = Math.min(drag.startX, drag.endX) * CELL;
         const y = Math.min(drag.startY, drag.endY) * CELL;
@@ -758,7 +783,7 @@
         preview.setAttribute('y', String(y));
         preview.setAttribute('width', String((Math.abs(drag.endX - drag.startX) + 1) * CELL));
         preview.setAttribute('height', String((Math.abs(drag.endY - drag.startY) + 1) * CELL));
-        preview.setAttribute('class', 'grid-zone grid-zone--preview');
+        preview.setAttribute('class', state.editor.tool === 'row' ? 'grid-row grid-row--preview' : 'grid-zone grid-zone--preview');
         svg.append(preview);
       }
 
@@ -798,11 +823,55 @@
       return state.editor.chairs.reduce((max, chair) => Math.max(max, chair.number), 0) + 1;
     }
 
+    // Стул попадает в ряд, если его клетка лежит внутри прямоугольника ряда.
+    function rowAt(x, y) {
+      return state.editor.rowsData.find(
+        (row) =>
+          x >= row.grid_x && x < row.grid_x + row.width && y >= row.grid_y && y < row.grid_y + row.height
+      );
+    }
+
+    function rowOfChair(chair) {
+      return rowAt(chair.grid_x, chair.grid_y);
+    }
+
+    // Пересчитывает подписи всех стульев: внутри ряда — «А1, А2…», вне рядов — «О1, О2…».
+    function relabelAll() {
+      const groups = new Map();
+      const orphans = [];
+
+      for (const chair of state.editor.chairs) {
+        const row = rowOfChair(chair);
+        if (!row) {
+          orphans.push(chair);
+          continue;
+        }
+        if (!groups.has(row.id)) {
+          groups.set(row.id, []);
+        }
+        groups.get(row.id).push(chair);
+      }
+
+      const byPosition = (a, b) => a.grid_y - b.grid_y || a.grid_x - b.grid_x;
+
+      for (const row of state.editor.rowsData) {
+        const list = (groups.get(row.id) || []).sort(byPosition);
+        list.forEach((chair, index) => {
+          chair.label = `${row.label}${index + 1}`;
+        });
+      }
+
+      orphans.sort(byPosition).forEach((chair, index) => {
+        chair.label = `О${index + 1}`;
+      });
+    }
+
     function addChair(x, y) {
       if (chairAt(x, y)) {
         return;
       }
-      state.editor.chairs.push({ id: crypto.randomUUID(), number: nextChairNumber(), grid_x: x, grid_y: y });
+      state.editor.chairs.push({ id: crypto.randomUUID(), number: nextChairNumber(), label: '', grid_x: x, grid_y: y });
+      relabelAll();
       renderEditor();
     }
 
@@ -810,6 +879,7 @@
       const chair = chairAt(x, y);
       if (chair) {
         state.editor.chairs = state.editor.chairs.filter((item) => item.id !== chair.id);
+        relabelAll();
         renderEditor();
         return;
       }
@@ -817,6 +887,14 @@
       const zone = zoneAt(x, y);
       if (zone) {
         state.editor.zones = state.editor.zones.filter((item) => item.id !== zone.id);
+        renderEditor();
+        return;
+      }
+
+      const row = rowAt(x, y);
+      if (row) {
+        state.editor.rowsData = state.editor.rowsData.filter((item) => item.id !== row.id);
+        relabelAll();
         renderEditor();
       }
     }
@@ -852,6 +930,48 @@
         return;
       }
       zone.label = label.trim() || zone.label;
+      renderEditor();
+    }
+
+    function nextRowLabel() {
+      const used = new Set(state.editor.rowsData.map((row) => row.label));
+      const alphabet = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ';
+      for (const letter of alphabet) {
+        if (!used.has(letter)) {
+          return letter;
+        }
+      }
+      return `Р${state.editor.rowsData.length + 1}`;
+    }
+
+    function addRowFromDrag(drag) {
+      const row = {
+        id: crypto.randomUUID(),
+        label: nextRowLabel(),
+        grid_x: Math.min(drag.startX, drag.endX),
+        grid_y: Math.min(drag.startY, drag.endY),
+        width: Math.abs(drag.endX - drag.startX) + 1,
+        height: Math.abs(drag.endY - drag.startY) + 1,
+      };
+      state.editor.rowsData.push(row);
+      relabelAll();
+      renderEditor();
+
+      const label = prompt('Название ряда', row.label);
+      if (label && label.trim()) {
+        row.label = label.trim();
+        relabelAll();
+        renderEditor();
+      }
+    }
+
+    function renameRow(row) {
+      const label = prompt('Название ряда', row.label);
+      if (label === null) {
+        return;
+      }
+      row.label = label.trim() || row.label;
+      relabelAll();
       renderEditor();
     }
 
@@ -892,8 +1012,13 @@
       if (!drag) {
         return;
       }
+      const tool = state.editor.tool;
       state.editor.drag = null;
-      addZoneFromDrag(drag);
+      if (tool === 'row') {
+        addRowFromDrag(drag);
+      } else {
+        addZoneFromDrag(drag);
+      }
     }
 
     elements.canvas.addEventListener('dblclick', (event) => {
@@ -902,6 +1027,12 @@
       if (zone) {
         event.preventDefault();
         renameZone(zone);
+        return;
+      }
+      const row = rowAt(point.x, point.y);
+      if (row) {
+        event.preventDefault();
+        renameRow(row);
       }
     });
 
@@ -922,6 +1053,7 @@
         chairs: state.editor.chairs.map((chair) => ({
           id: chair.id,
           number: chair.number,
+          label: chair.label,
           grid_x: chair.grid_x,
           grid_y: chair.grid_y,
         })),
@@ -935,6 +1067,16 @@
           grid_y: zone.grid_y,
           width: zone.width,
           height: zone.height,
+        })),
+      };
+      const rowsPayload = {
+        rows: state.editor.rowsData.map((row) => ({
+          id: row.id,
+          label: row.label,
+          grid_x: row.grid_x,
+          grid_y: row.grid_y,
+          width: row.width,
+          height: row.height,
         })),
       };
 
@@ -958,6 +1100,7 @@
           state.editor.chairs = savedChairs.chairs.map((chair) => ({
             id: chair.id,
             number: Number(chair.number),
+            label: chair.label,
             grid_x: Number(chair.grid_x),
             grid_y: Number(chair.grid_y),
           }));
@@ -970,6 +1113,15 @@
         );
         if (Array.isArray(savedZones.zones)) {
           state.editor.zones = savedZones.zones.map((zone) => ({ ...zone }));
+        }
+
+        const savedRows = await request(
+          'PUT',
+          `/admin/halls/${encodeURIComponent(state.editor.hallId)}/rows`,
+          rowsPayload
+        );
+        if (Array.isArray(savedRows.rows)) {
+          state.editor.rowsData = savedRows.rows.map((row) => ({ ...row }));
         }
 
         renderEditor();
@@ -991,17 +1143,20 @@
         return;
       }
       try {
-        const [chairs, zones] = await Promise.all([
+        const [chairs, zones, rowsData] = await Promise.all([
           request('GET', `/admin/halls/${encodeURIComponent(state.editor.hallId)}/chairs`),
           request('GET', `/admin/halls/${encodeURIComponent(state.editor.hallId)}/zones`),
+          request('GET', `/admin/halls/${encodeURIComponent(state.editor.hallId)}/rows`),
         ]);
         state.editor.chairs = chairs.map((chair) => ({
           id: chair.id,
           number: Number(chair.number),
+          label: chair.label,
           grid_x: Number(chair.grid_x),
           grid_y: Number(chair.grid_y),
         }));
         state.editor.zones = zones.map((zone) => ({ ...zone }));
+        state.editor.rowsData = rowsData.map((row) => ({ ...row }));
         renderEditor();
       } catch (error) {
         showAlert(elements.hallAlert, `Не удалось перечитать схему: ${error.message}`, 'error');

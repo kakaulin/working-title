@@ -10,13 +10,19 @@ const HALL = {
   grid_rows: 20,
 };
 
-// 10 мест: 2 ряда по 5, индексы ячеек сетки.
+// 10 мест: 2 ряда по 5, индексы ячеек сетки и подписи вида «А1».
 const CHAIRS = Array.from({ length: 10 }, (_, index) => ({
   id: `chair-${index + 1}`,
   number: index + 1,
+  label: `${index < 5 ? 'А' : 'Б'}${(index % 5) + 1}`,
   grid_x: 10 + (index % 5),
   grid_y: 8 + Math.floor(index / 5) * 2,
 }));
+
+const ROWS = [
+  { id: 'row-a', label: 'А', grid_x: 10, grid_y: 8, width: 5, height: 1 },
+  { id: 'row-b', label: 'Б', grid_x: 10, grid_y: 10, width: 5, height: 1 },
+];
 
 const ZONES = [
   {
@@ -76,12 +82,13 @@ async function main() {
 
     for (const chair of CHAIRS) {
       await run(
-        `UPSERT INTO chairs (id, hall_id, number, grid_x, grid_y, is_deleted, created_at, updated_at)
-         VALUES ($id, $hall, $number, $grid_x, $grid_y, false, $now, $now);`,
+        `UPSERT INTO chairs (id, hall_id, number, label, grid_x, grid_y, is_deleted, created_at, updated_at)
+         VALUES ($id, $hall, $number, $label, $grid_x, $grid_y, false, $now, $now);`,
         {
           $id: TypedValues.utf8(chair.id),
           $hall: TypedValues.utf8(HALL.id),
           $number: TypedValues.int32(chair.number),
+          $label: TypedValues.utf8(chair.label),
           $grid_x: TypedValues.int32(chair.grid_x),
           $grid_y: TypedValues.int32(chair.grid_y),
           $now: TypedValues.timestamp(now),
@@ -89,6 +96,24 @@ async function main() {
       );
     }
     console.log(`chairs: ${CHAIRS.length} ok`);
+
+    for (const row of ROWS) {
+      await run(
+        `UPSERT INTO rows (id, hall_id, label, grid_x, grid_y, width, height, created_at, updated_at)
+         VALUES ($id, $hall, $label, $grid_x, $grid_y, $width, $height, $now, $now);`,
+        {
+          $id: TypedValues.utf8(row.id),
+          $hall: TypedValues.utf8(HALL.id),
+          $label: TypedValues.utf8(row.label),
+          $grid_x: TypedValues.int32(row.grid_x),
+          $grid_y: TypedValues.int32(row.grid_y),
+          $width: TypedValues.int32(row.width),
+          $height: TypedValues.int32(row.height),
+          $now: TypedValues.timestamp(now),
+        }
+      );
+    }
+    console.log(`rows: ${ROWS.length} ok`);
 
     for (const zone of ZONES) {
       await run(

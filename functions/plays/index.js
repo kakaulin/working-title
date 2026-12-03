@@ -22,7 +22,7 @@ const SELECT_HALL = `
 
 const SELECT_CHAIRS = `
   DECLARE $hall_id AS Utf8;
-  SELECT id, number, grid_x, grid_y FROM chairs
+  SELECT id, number, label, grid_x, grid_y FROM chairs
   WHERE hall_id = $hall_id AND is_deleted = false
   ORDER BY number;
 `;
@@ -97,6 +97,7 @@ module.exports.handler = async (event, context) => {
       chairs: details.chairs.map((chair) => ({
         id: chair.id,
         number: chair.number,
+        label: chair.label,
         grid_x: Number(chair.gridX),
         grid_y: Number(chair.gridY),
       })),

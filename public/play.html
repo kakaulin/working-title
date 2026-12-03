@@ -300,7 +300,7 @@
         label.setAttribute('x', String(x + cellSize / 2));
         label.setAttribute('y', String(y + cellSize / 2));
         label.setAttribute('text-anchor', 'middle');
-        label.textContent = String(chair.number);
+        label.textContent = chair.label || String(chair.number);
 
         svg.append(rect, label);
       }
