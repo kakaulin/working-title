@@ -21,7 +21,7 @@
 
 `/admin.html` — пароль из `ADMIN_PASSWORD`, JWT на 24 часа. Маршруты `/admin/*` требуют `Authorization: Bearer <JWT>`:
 
-- спектакли: `GET|POST /admin/plays`, `PUT|DELETE /admin/plays/{id}` (удаление каскадно отменяет брони);
+- спектакли: `GET|POST /admin/plays`, `PUT|DELETE /admin/plays/{id}` (удаление каскадно отменяет брони; смена зала запрещена, пока у спектакля есть брони — `HALL_CHANGE_FORBIDDEN`);
 - брони: `GET /admin/bookings?play_id=`, `DELETE /admin/bookings/{id}`;
 - залы и стулья: `GET|POST /admin/halls`, `PUT /admin/halls/{id}`, `GET|PUT /admin/halls/{id}/chairs` (массовое сохранение, soft delete, защита от удаления занятого стула);
 - зоны зала: `GET|PUT /admin/halls/{id}/zones` (массовое сохранение, отсутствующие удаляются).

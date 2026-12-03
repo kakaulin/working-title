@@ -11,7 +11,14 @@ const LIST_PLAYS = `
 
 const SELECT_PLAY = `
   DECLARE $id AS Utf8;
-  SELECT id FROM plays WHERE id = $id;
+  SELECT id, hall_id FROM plays WHERE id = $id;
+`;
+
+const SELECT_ACTIVE_BOOKING_FOR_PLAY = `
+  DECLARE $play_id AS Utf8;
+  SELECT id FROM bookings
+  WHERE play_id = $play_id AND status IN ('HELD', 'CONFIRMED')
+  LIMIT 1;
 `;
 
 const INSERT_PLAY = `
@@ -265,6 +272,26 @@ async function updatePlay({ driver, event, id }) {
       if (!existing) {
         return { error: { statusCode: 404, code: 'PLAY_NOT_FOUND', message: 'Спектакль не найден' } };
       }
+
+      // Перенос спектакля в другой зал сломал бы уже проданные места: их номера относятся к старой схеме.
+      if (existing.hallId !== input.hall_id) {
+        const [busy] = await readRows(
+          await session.execute({
+            text: SELECT_ACTIVE_BOOKING_FOR_PLAY,
+            parameters: { $play_id: TypedValues.utf8(id) },
+          })
+        );
+        if (busy) {
+          return {
+            error: {
+              statusCode: 400,
+              code: 'HALL_CHANGE_FORBIDDEN',
+              message: 'Нельзя менять зал у спектакля, на который уже есть брони',
+            },
+          };
+        }
+      }
+
       await (await session.execute({ text: UPDATE_PLAY, parameters: playParams({ ...input, id }, now) })).opFinished;
       return { play: { id, ...input } };
     },

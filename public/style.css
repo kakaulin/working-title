@@ -314,7 +314,7 @@ a {
 }
 
 .hall-zone__label {
-  fill: #3f3f46;
+  fill: #18181b;
   font-family: inherit;
   font-size: 15px;
   font-weight: 600;
@@ -343,8 +343,16 @@ a {
 }
 
 .seat--taken {
-  fill: var(--seat-taken);
-  stroke: color-mix(in oklch, var(--seat-taken) 70%, black);
+  fill: #3f3f46;
+  stroke: transparent;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Место удерживается (HELD): тот же брендовый акцент, но темнее */
+.seat--held {
+  fill: color-mix(in srgb, var(--primary) 70%, black);
+  stroke: transparent;
   cursor: not-allowed;
 }
 
@@ -675,7 +683,7 @@ a {
 }
 
 .grid-zone__label {
-  fill: #3f3f46;
+  fill: #000000;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;

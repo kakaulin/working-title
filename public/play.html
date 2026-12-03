@@ -145,6 +145,7 @@
       chairs: [],
       zones: [],
       taken: new Set(),
+      held: new Set(),
       selected: new Set(),
       holds: [],
       cancelTokens: [],
@@ -211,6 +212,9 @@
         state.chairs = chairs;
         state.zones = Array.isArray(zones) ? zones : [];
         state.taken = new Set(bookings.map((booking) => booking.chair_id));
+        state.held = new Set(
+          bookings.filter((booking) => booking.status === 'HELD').map((booking) => booking.chair_id)
+        );
         // После перезагрузки данных выбранными могут остаться только свободные места.
         state.selected = new Set([...state.selected].filter((id) => !state.taken.has(id)));
 
@@ -223,6 +227,9 @@
     }
 
     function seatClass(chairId) {
+      if (state.held.has(chairId)) {
+        return 'seat seat--held';
+      }
       if (state.taken.has(chairId)) {
         return 'seat seat--taken';
       }
