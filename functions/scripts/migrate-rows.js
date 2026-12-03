@@ -61,7 +61,7 @@ async function main() {
       }
     }
 
-    // Старым стульям без label даём «О1..Оn» в пределах зала, в порядке number.
+    // Старым стульям без label даём «Y1..Yn» в пределах зала, в порядке number.
     const chairs = await read(LIST_CHAIRS);
     const counters = new Map();
     let updated = 0;
@@ -73,7 +73,7 @@ async function main() {
       const hall = chair.hallId;
       const next = (counters.get(hall) || 0) + 1;
       counters.set(hall, next);
-      await run(SET_LABEL, { $id: TypedValues.utf8(chair.id), $label: TypedValues.utf8(`О${next}`) });
+      await run(SET_LABEL, { $id: TypedValues.utf8(chair.id), $label: TypedValues.utf8(`Y${next}`) });
       updated += 1;
     }
 

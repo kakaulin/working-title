@@ -761,7 +761,7 @@ function parseChairsInput(body) {
     }
 
     const number = Number(chair.number);
-    const label = typeof chair.label === 'string' && chair.label.trim() ? chair.label.trim() : `О${number}`;
+    const label = typeof chair.label === 'string' && chair.label.trim() ? chair.label.trim() : `Y${number}`;
     return {
       id,
       number: Number.isInteger(number) && number > 0 ? number : index + 1,

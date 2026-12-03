@@ -176,8 +176,13 @@
             <button class="tool is-active" type="button" data-tool="chair">Стул</button>
             <button class="tool" type="button" data-tool="zone">Зона</button>
             <button class="tool" type="button" data-tool="row">Ряд</button>
-            <button class="tool" type="button" data-tool="eraser">Ластик</button>
             <span class="counter">Стульев: <strong id="chair-count">0</strong> · Зон: <strong id="zone-count">0</strong></span>
+          </div>
+
+          <div id="selection-bar" class="selection-bar" hidden>
+            <span class="counter">Выбрано объектов: <strong id="selection-count">0</strong></span>
+            <button id="delete-selected" class="btn-primary" type="button">Удалить выбранные</button>
+            <button id="cancel-selection" class="btn-secondary" type="button">Отмена</button>
           </div>
 
           <p class="counter" id="tool-hint">Клик по клетке ставит стул.</p>
@@ -185,7 +190,7 @@
           <div id="hall-canvas" class="hall__map hall__map--editor" role="group" aria-label="Сетка зала"></div>
 
           <div class="booking__summary">
-            <span class="counter">Кликните и потяните, чтобы нарисовать зону; ластик удаляет стул или зону.</span>
+            <span class="counter">ПКМ по объекту — удалить или выбрать несколько; клик по зоне — переименовать.</span>
             <button id="save-hall" class="btn-primary" type="button">Сохранить</button>
           </div>
 
@@ -195,9 +200,15 @@
     </section>
   </main>
 
+  <div id="context-menu" class="context-menu" hidden>
+    <button type="button" data-action="delete">Удалить</button>
+    <button type="button" data-action="select">Выбрать несколько</button>
+  </div>
+
   <footer class="site-footer">Театр «Рабочее название»</footer>
 
   <script src="config.js"></script>
+  <script src="config.local.js"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const TOKEN_KEY = 'wt-admin-token';
@@ -240,13 +251,17 @@
       zoneCount: el('zone-count'),
       toolHint: el('tool-hint'),
       tools: document.querySelectorAll('.tool'),
+      selectionBar: el('selection-bar'),
+      selectionCount: el('selection-count'),
+      deleteSelected: el('delete-selected'),
+      cancelSelection: el('cancel-selection'),
+      contextMenu: el('context-menu'),
     };
 
     const HINTS = {
-      chair: 'Клик по клетке ставит стул. Внутри ряда стул получает имя «А1», вне рядов — «О1».',
-      zone: 'Зажмите и потяните по клеткам, чтобы нарисовать зону (видна гостям).',
+      chair: 'Клик по клетке ставит стул. В ряду стул получает имя «A1», вне рядов — «Y1».',
+      zone: 'Тяните по пустому месту, чтобы нарисовать зону. Клик по зоне — переименовать.',
       row: 'Зажмите и потяните, чтобы нарисовать ряд (виден только админу, пунктиром).',
-      eraser: 'Клик по клетке удаляет стул, затем зону, затем ряд.',
     };
 
     const state = {
@@ -262,6 +277,10 @@
         rowsData: [],
         tool: 'chair',
         drag: null,
+        lasso: null,
+        selection: new Set(),
+        selectMode: false,
+        contextTarget: null,
       },
     };
 
@@ -617,6 +636,10 @@
         rowsData: [],
         tool: 'chair',
         drag: null,
+        lasso: null,
+        selection: new Set(),
+        selectMode: false,
+        contextTarget: null,
       };
 
       elements.editorTitle.textContent = hall ? `Зал: ${hall.name}` : 'Новый зал';
@@ -647,6 +670,7 @@
       }
 
       renderEditor();
+      updateSelectionBar();
       elements.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -671,6 +695,9 @@
     /* ---------- сеточный редактор ---------- */
 
     function setTool(tool) {
+      if (state.editor.selectMode) {
+        exitSelectMode();
+      }
       state.editor.tool = tool;
       elements.tools.forEach((button) => button.classList.toggle('is-active', button.dataset.tool === tool));
       elements.toolHint.textContent = HINTS[tool];
@@ -679,7 +706,7 @@
     elements.tools.forEach((button) => button.addEventListener('click', () => setTool(button.dataset.tool)));
 
     function renderEditor() {
-      const { cols, rows, chairs, zones, rowsData, drag } = state.editor;
+      const { cols, rows, chairs, zones, rowsData, drag, lasso, selection } = state.editor;
       const width = cols * CELL;
       const height = rows * CELL;
 
@@ -723,7 +750,8 @@
         rect.setAttribute('y', String(row.grid_y * CELL));
         rect.setAttribute('width', String(row.width * CELL));
         rect.setAttribute('height', String(row.height * CELL));
-        rect.setAttribute('class', 'grid-row');
+        rect.setAttribute('data-object', `row:${row.id}`);
+        rect.setAttribute('class', `grid-row${selection.has(`row:${row.id}`) ? ' is-selected' : ''}`);
         svg.append(rect);
 
         const label = document.createElementNS(SVG_NS, 'text');
@@ -736,13 +764,15 @@
 
       // Зоны под стульями
       for (const zone of zones) {
+        const selected = selection.has(`zone:${zone.id}`);
         const rect = document.createElementNS(SVG_NS, 'rect');
         rect.setAttribute('x', String(zone.grid_x * CELL));
         rect.setAttribute('y', String(zone.grid_y * CELL));
         rect.setAttribute('width', String(zone.width * CELL));
         rect.setAttribute('height', String(zone.height * CELL));
         rect.setAttribute('fill', zone.color);
-        rect.setAttribute('class', 'grid-zone');
+        rect.setAttribute('data-object', `zone:${zone.id}`);
+        rect.setAttribute('class', `grid-zone${selected ? ' is-selected' : ''}`);
         svg.append(rect);
 
         const label = document.createElementNS(SVG_NS, 'text');
@@ -756,13 +786,15 @@
 
       // Стулья
       for (const chair of chairs) {
+        const selected = selection.has(`chair:${chair.id}`);
         const rect = document.createElementNS(SVG_NS, 'rect');
         rect.setAttribute('x', String(chair.grid_x * CELL + 3));
         rect.setAttribute('y', String(chair.grid_y * CELL + 3));
         rect.setAttribute('width', String(CELL - 6));
         rect.setAttribute('height', String(CELL - 6));
         rect.setAttribute('rx', '5');
-        rect.setAttribute('class', 'seat seat--free');
+        rect.setAttribute('data-object', `chair:${chair.id}`);
+        rect.setAttribute('class', `seat seat--free${selected ? ' is-selected' : ''}`);
         svg.append(rect);
 
         const label = document.createElementNS(SVG_NS, 'text');
@@ -783,13 +815,68 @@
         preview.setAttribute('y', String(y));
         preview.setAttribute('width', String((Math.abs(drag.endX - drag.startX) + 1) * CELL));
         preview.setAttribute('height', String((Math.abs(drag.endY - drag.startY) + 1) * CELL));
-        preview.setAttribute('class', state.editor.tool === 'row' ? 'grid-row grid-row--preview' : 'grid-zone grid-zone--preview');
+
+        const isRow = state.editor.tool === 'row';
+        let previewClass = isRow ? 'grid-row grid-row--preview' : 'grid-zone grid-zone--preview';
+        if (!isRow && zoneConflict(rectOfDrag(drag))) {
+          previewClass = 'grid-zone grid-zone--conflict';
+        }
+        preview.setAttribute('class', previewClass);
         svg.append(preview);
+      }
+
+      // Lasso при выделении
+      if (lasso) {
+        const x = Math.min(lasso.startX, lasso.endX) * CELL;
+        const y = Math.min(lasso.startY, lasso.endY) * CELL;
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(x));
+        rect.setAttribute('y', String(y));
+        rect.setAttribute('width', String((Math.abs(lasso.endX - lasso.startX) + 1) * CELL));
+        rect.setAttribute('height', String((Math.abs(lasso.endY - lasso.startY) + 1) * CELL));
+        rect.setAttribute('class', 'lasso');
+        svg.append(rect);
       }
 
       elements.canvas.replaceChildren(svg);
       elements.chairCount.textContent = String(chairs.length);
       elements.zoneCount.textContent = String(zones.length);
+    }
+
+    function rectOfDrag(drag) {
+      return {
+        grid_x: Math.min(drag.startX, drag.endX),
+        grid_y: Math.min(drag.startY, drag.endY),
+        width: Math.abs(drag.endX - drag.startX) + 1,
+        height: Math.abs(drag.endY - drag.startY) + 1,
+      };
+    }
+
+    function rectsIntersect(a, b) {
+      return (
+        a.grid_x < b.grid_x + b.width &&
+        a.grid_x + a.width > b.grid_x &&
+        a.grid_y < b.grid_y + b.height &&
+        a.grid_y + a.height > b.grid_y
+      );
+    }
+
+    // Зона не должна пересекаться со стульями, рядами и другими зонами.
+    function zoneConflict(rect) {
+      const chairInside = state.editor.chairs.some(
+        (chair) =>
+          chair.grid_x >= rect.grid_x &&
+          chair.grid_x < rect.grid_x + rect.width &&
+          chair.grid_y >= rect.grid_y &&
+          chair.grid_y < rect.grid_y + rect.height
+      );
+      if (chairInside) {
+        return true;
+      }
+      if (state.editor.rowsData.some((row) => rectsIntersect(rect, row))) {
+        return true;
+      }
+      return state.editor.zones.some((zone) => rectsIntersect(rect, zone));
     }
 
     function cellFromEvent(event) {
@@ -835,7 +922,7 @@
       return rowAt(chair.grid_x, chair.grid_y);
     }
 
-    // Пересчитывает подписи всех стульев: внутри ряда — «А1, А2…», вне рядов — «О1, О2…».
+    // Пересчитывает подписи всех стульев: внутри ряда — «A1, A2…», вне рядов — «Y1, Y2…».
     function relabelAll() {
       const groups = new Map();
       const orphans = [];
@@ -862,7 +949,7 @@
       }
 
       orphans.sort(byPosition).forEach((chair, index) => {
-        chair.label = `О${index + 1}`;
+        chair.label = `Y${index + 1}`;
       });
     }
 
@@ -875,45 +962,32 @@
       renderEditor();
     }
 
-    function eraseAt(x, y) {
+    function objectAt(x, y) {
       const chair = chairAt(x, y);
       if (chair) {
-        state.editor.chairs = state.editor.chairs.filter((item) => item.id !== chair.id);
-        relabelAll();
-        renderEditor();
-        return;
+        return { type: 'chair', key: `chair:${chair.id}`, item: chair };
       }
-
       const zone = zoneAt(x, y);
       if (zone) {
-        state.editor.zones = state.editor.zones.filter((item) => item.id !== zone.id);
-        renderEditor();
-        return;
+        return { type: 'zone', key: `zone:${zone.id}`, item: zone };
       }
-
       const row = rowAt(x, y);
       if (row) {
-        state.editor.rowsData = state.editor.rowsData.filter((item) => item.id !== row.id);
-        relabelAll();
-        renderEditor();
+        return { type: 'row', key: `row:${row.id}`, item: row };
       }
+      return null;
     }
 
     function addZoneFromDrag(drag) {
-      const gridX = Math.min(drag.startX, drag.endX);
-      const gridY = Math.min(drag.startY, drag.endY);
-      const width = Math.abs(drag.endX - drag.startX) + 1;
-      const height = Math.abs(drag.endY - drag.startY) + 1;
+      const rect = rectOfDrag(drag);
 
-      const zone = {
-        id: crypto.randomUUID(),
-        label: 'Зона',
-        color: DEFAULT_ZONE_COLOR,
-        grid_x: gridX,
-        grid_y: gridY,
-        width,
-        height,
-      };
+      if (zoneConflict(rect)) {
+        showAlert(elements.hallAlert, 'Зона не может пересекаться со стульями, рядами или другими зонами', 'error');
+        renderEditor();
+        return;
+      }
+
+      const zone = { id: crypto.randomUUID(), label: 'Зона', color: DEFAULT_ZONE_COLOR, ...rect };
       state.editor.zones.push(zone);
       renderEditor();
 
@@ -935,24 +1009,17 @@
 
     function nextRowLabel() {
       const used = new Set(state.editor.rowsData.map((row) => row.label));
-      const alphabet = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ';
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
       for (const letter of alphabet) {
         if (!used.has(letter)) {
           return letter;
         }
       }
-      return `Р${state.editor.rowsData.length + 1}`;
+      return `R${state.editor.rowsData.length + 1}`;
     }
 
     function addRowFromDrag(drag) {
-      const row = {
-        id: crypto.randomUUID(),
-        label: nextRowLabel(),
-        grid_x: Math.min(drag.startX, drag.endX),
-        grid_y: Math.min(drag.startY, drag.endY),
-        width: Math.abs(drag.endX - drag.startX) + 1,
-        height: Math.abs(drag.endY - drag.startY) + 1,
-      };
+      const row = { id: crypto.randomUUID(), label: nextRowLabel(), ...rectOfDrag(drag) };
       state.editor.rowsData.push(row);
       relabelAll();
       renderEditor();
@@ -975,18 +1042,167 @@
       renderEditor();
     }
 
+    /* ---------- выделение и удаление объектов ---------- */
+
+    function updateSelectionBar() {
+      const count = state.editor.selection.size;
+      elements.selectionBar.hidden = !state.editor.selectMode && count === 0;
+      elements.selectionCount.textContent = String(count);
+      elements.deleteSelected.disabled = count === 0;
+    }
+
+    function exitSelectMode() {
+      state.editor.selectMode = false;
+      state.editor.selection.clear();
+      elements.canvas.classList.remove('hall__map--selecting');
+      updateSelectionBar();
+      renderEditor();
+    }
+
+    function toggleSelection(object) {
+      if (state.editor.selection.has(object.key)) {
+        state.editor.selection.delete(object.key);
+      } else {
+        state.editor.selection.add(object.key);
+      }
+      updateSelectionBar();
+      renderEditor();
+    }
+
+    function deleteObject(object) {
+      const { type, item } = object;
+
+      if (type === 'chair') {
+        state.editor.chairs = state.editor.chairs.filter((chair) => chair.id !== item.id);
+        relabelAll();
+      } else if (type === 'zone') {
+        state.editor.zones = state.editor.zones.filter((zone) => zone.id !== item.id);
+      } else {
+        state.editor.rowsData = state.editor.rowsData.filter((row) => row.id !== item.id);
+        relabelAll();
+      }
+
+      state.editor.selection.delete(object.key);
+      updateSelectionBar();
+      renderEditor();
+    }
+
+    function deleteSelected() {
+      const chairs = new Set();
+      const zones = new Set();
+      const rows = new Set();
+
+      for (const key of state.editor.selection) {
+        const [type, id] = key.split(':');
+        if (type === 'chair') chairs.add(id);
+        if (type === 'zone') zones.add(id);
+        if (type === 'row') rows.add(id);
+      }
+
+      state.editor.chairs = state.editor.chairs.filter((chair) => !chairs.has(chair.id));
+      state.editor.zones = state.editor.zones.filter((zone) => !zones.has(zone.id));
+      state.editor.rowsData = state.editor.rowsData.filter((row) => !rows.has(row.id));
+      relabelAll();
+      exitSelectMode();
+    }
+
+    /* ---------- контекстное меню ---------- */
+
+    function hideContextMenu() {
+      elements.contextMenu.hidden = true;
+      state.editor.contextTarget = null;
+    }
+
+    function showContextMenu(clientX, clientY, object) {
+      state.editor.contextTarget = object;
+      elements.contextMenu.hidden = false;
+      elements.contextMenu.style.left = `${clientX}px`;
+      elements.contextMenu.style.top = `${clientY}px`;
+    }
+
+    elements.canvas.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      const point = cellFromEvent(event);
+      const object = objectAt(point.x, point.y);
+
+      if (!object) {
+        hideContextMenu();
+        return;
+      }
+
+      showContextMenu(event.clientX, event.clientY, object);
+    });
+
+    elements.contextMenu.addEventListener('click', (event) => {
+      const action = event.target.closest('button') && event.target.closest('button').dataset.action;
+      const object = state.editor.contextTarget;
+      hideContextMenu();
+      if (!action || !object) {
+        return;
+      }
+
+      if (action === 'delete') {
+        // ПКМ по выделенному объекту удаляет всю группу.
+        if (state.editor.selection.has(object.key) && state.editor.selection.size > 1) {
+          deleteSelected();
+          return;
+        }
+        deleteObject(object);
+        return;
+      }
+
+      // «Выбрать несколько»
+      state.editor.selectMode = true;
+      elements.canvas.classList.add('hall__map--selecting');
+      state.editor.selection.add(object.key);
+      updateSelectionBar();
+      renderEditor();
+    });
+
+    document.addEventListener('pointerdown', (event) => {
+      if (!elements.contextMenu.contains(event.target)) {
+        hideContextMenu();
+      }
+    });
+
+    elements.deleteSelected.addEventListener('click', deleteSelected);
+    elements.cancelSelection.addEventListener('click', exitSelectMode);
+
+    // Delete удаляет выделенную группу, если редактор открыт и фокус не в поле ввода.
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Delete' || elements.editor.hidden || state.editor.selection.size === 0) {
+        return;
+      }
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
+        return;
+      }
+      event.preventDefault();
+      deleteSelected();
+    });
+
+    /* ---------- жесты на холсте ---------- */
+
     elements.canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || event.detail > 1) {
         return;
       }
+
+      hideContextMenu();
       const point = cellFromEvent(event);
+
+      if (state.editor.selectMode) {
+        const object = objectAt(point.x, point.y);
+        if (object) {
+          toggleSelection(object);
+          return;
+        }
+        state.editor.lasso = { startX: point.x, startY: point.y, endX: point.x, endY: point.y };
+        renderEditor();
+        return;
+      }
 
       if (state.editor.tool === 'chair') {
         addChair(point.x, point.y);
-        return;
-      }
-      if (state.editor.tool === 'eraser') {
-        eraseAt(point.x, point.y);
         return;
       }
 
@@ -995,9 +1211,21 @@
     });
 
     elements.canvas.addEventListener('pointermove', (event) => {
+      if (state.editor.lasso) {
+        const point = cellFromEvent(event);
+        const lasso = state.editor.lasso;
+        if (lasso.endX !== point.x || lasso.endY !== point.y) {
+          lasso.endX = point.x;
+          lasso.endY = point.y;
+          renderEditor();
+        }
+        return;
+      }
+
       if (!state.editor.drag) {
         return;
       }
+
       const point = cellFromEvent(event);
       const drag = state.editor.drag;
       if (drag.endX !== point.x || drag.endY !== point.y) {
@@ -1007,19 +1235,87 @@
       }
     });
 
+    // Объекты, попавшие в рамку lasso.
+    function objectsInRect(rect) {
+      const found = [];
+
+      for (const chair of state.editor.chairs) {
+        if (
+          chair.grid_x >= rect.grid_x &&
+          chair.grid_x < rect.grid_x + rect.width &&
+          chair.grid_y >= rect.grid_y &&
+          chair.grid_y < rect.grid_y + rect.height
+        ) {
+          found.push({ type: 'chair', key: `chair:${chair.id}`, item: chair });
+        }
+      }
+      for (const zone of state.editor.zones) {
+        if (rectsIntersect(rect, zone)) {
+          found.push({ type: 'zone', key: `zone:${zone.id}`, item: zone });
+        }
+      }
+      for (const row of state.editor.rowsData) {
+        if (rectsIntersect(rect, row)) {
+          found.push({ type: 'row', key: `row:${row.id}`, item: row });
+        }
+      }
+      return found;
+    }
+
+    function finishLasso() {
+      const lasso = state.editor.lasso;
+      if (!lasso) {
+        return;
+      }
+      state.editor.lasso = null;
+
+      const moved = lasso.startX !== lasso.endX || lasso.startY !== lasso.endY;
+      if (!moved) {
+        // Клик по пустому месту выходит из режима выделения.
+        exitSelectMode();
+        return;
+      }
+
+      for (const object of objectsInRect(rectOfDrag(lasso))) {
+        state.editor.selection.add(object.key);
+      }
+      updateSelectionBar();
+      renderEditor();
+    }
+
     function finishDrag() {
+      if (state.editor.lasso) {
+        finishLasso();
+        return;
+      }
+
       const drag = state.editor.drag;
       if (!drag) {
         return;
       }
+
       const tool = state.editor.tool;
+      const moved = drag.startX !== drag.endX || drag.startY !== drag.endY;
       state.editor.drag = null;
+
       if (tool === 'row') {
         addRowFromDrag(drag);
-      } else {
-        addZoneFromDrag(drag);
+        return;
       }
+
+      // Клик без протягивания по существующей зоне — переименование.
+      if (!moved) {
+        const zone = zoneAt(drag.startX, drag.startY);
+        if (zone) {
+          renameZone(zone);
+          return;
+        }
+      }
+
+      addZoneFromDrag(drag);
     }
+
+    window.addEventListener('pointerup', finishDrag);
 
     elements.canvas.addEventListener('dblclick', (event) => {
       const point = cellFromEvent(event);

@@ -10,18 +10,18 @@ const HALL = {
   grid_rows: 20,
 };
 
-// 10 мест: 2 ряда по 5, индексы ячеек сетки и подписи вида «А1».
+// 10 мест: 2 ряда по 5, индексы ячеек сетки и подписи вида «A1».
 const CHAIRS = Array.from({ length: 10 }, (_, index) => ({
   id: `chair-${index + 1}`,
   number: index + 1,
-  label: `${index < 5 ? 'А' : 'Б'}${(index % 5) + 1}`,
+  label: `${index < 5 ? 'A' : 'B'}${(index % 5) + 1}`,
   grid_x: 10 + (index % 5),
   grid_y: 8 + Math.floor(index / 5) * 2,
 }));
 
 const ROWS = [
-  { id: 'row-a', label: 'А', grid_x: 10, grid_y: 8, width: 5, height: 1 },
-  { id: 'row-b', label: 'Б', grid_x: 10, grid_y: 10, width: 5, height: 1 },
+  { id: 'row-a', label: 'A', grid_x: 10, grid_y: 8, width: 5, height: 1 },
+  { id: 'row-b', label: 'B', grid_x: 10, grid_y: 10, width: 5, height: 1 },
 ];
 
 const ZONES = [

@@ -714,6 +714,88 @@ a {
   user-select: none;
 }
 
+/* ---------- Выделение и контекстное меню в редакторе ---------- */
+
+.seat.is-selected,
+.hall-zone.is-selected,
+.grid-zone.is-selected,
+.grid-row.is-selected {
+  stroke: var(--primary);
+  stroke-width: 3;
+}
+
+/* Подпись занятого места не должна выделяться на disabled-квадратике */
+.seat--taken + .seat__number {
+  fill: #52525b;
+}
+
+.grid-zone--conflict {
+  fill: var(--destructive);
+  stroke: var(--destructive);
+  opacity: 0.25;
+}
+
+.lasso {
+  fill: var(--primary);
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  opacity: 0.2;
+}
+
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--card);
+  border: 1px solid var(--ring);
+  border-radius: var(--radius);
+}
+
+.selection-bar[hidden] {
+  display: none;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 180px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+.context-menu[hidden] {
+  display: none;
+}
+
+.context-menu button {
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--foreground);
+  border: none;
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu button:hover {
+  background: var(--secondary);
+  color: var(--primary);
+}
+
+.context-menu button[data-action="delete"]:hover {
+  color: var(--destructive);
+}
+
 .hall__map--editor svg {
   touch-action: none;
 }
