@@ -8,6 +8,7 @@ const MAX_CONFIRMED_PER_PLAY = 3;
 const MAX_OTP_ATTEMPTS = 3;
 const EPOCH = new Date(0);
 const SITE_TIMEZONE = process.env.SITE_TIMEZONE || 'Asia/Novosibirsk';
+const SITE_URL = (process.env.SITE_URL || 'https://kakaulin.github.io/working-title').replace(/\/+$/, '');
 const SEAT_CELL_PX = 16;
 
 const SELECT_BOOKING = `
@@ -96,7 +97,7 @@ module.exports.handler = async (event, context) => {
 
     // Билет со схемой зала отправляем после успешного подтверждения; сбой почты не отменяет бронь.
     try {
-      await sendTicketEmail(driver, input);
+      await sendTicketEmail(driver, input, outcome.bookings);
     } catch (error) {
       console.error('ticket email failed:', error);
     }
@@ -257,7 +258,11 @@ function otpHash(code) {
 
 /* ---------------- билет со схемой зала ---------------- */
 
-async function sendTicketEmail(driver, input) {
+async function sendTicketEmail(driver, input, confirmedBookings = []) {
+  const cancelToken = confirmedBookings.find((booking) => booking.cancel_token)?.cancel_token || '';
+  const cancelLink = cancelToken
+    ? `${SITE_URL}/cancel.html?token=${encodeURIComponent(cancelToken)}`
+    : `${SITE_URL}/index.html`;
   const data = await driver.queryClient.do({
     fn: async (session) => {
       const [play] = await readRows(
@@ -318,6 +323,7 @@ async function sendTicketEmail(driver, input) {
       DATE: escapeHtml(formatDate(start)),
       TIME: escapeHtml(formatTime(start)),
       SEATS_TABLE: seatsTable,
+      CANCEL_LINK: escapeHtml(cancelLink),
     }),
   });
 }

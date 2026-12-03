@@ -1,13 +1,10 @@
 // Ввод OTP: адаптация React-компонента mishanaer/password (6 ячеек, анимация цифр,
-// маска-«звёздочка», бегущая рамка фокуса, shake при ошибке) на чистом JS.
+// «бегущая» рамка фокуса, shake при ошибке) на чистом JS. Цифры показываются открыто.
 (function () {
-  const MASK_SYMBOL = '✳';
-
   class OtpInput {
-    constructor({ root, length = 6, mask = true, onChange, onComplete } = {}) {
+    constructor({ root, length = 6, onChange, onComplete } = {}) {
       this.root = root;
       this.length = length;
-      this.mask = mask;
       this.onChange = onChange || (() => {});
       this.onComplete = onComplete || (() => {});
       this.values = new Array(length).fill('');
@@ -71,18 +68,12 @@
       if (!value) {
         digit.textContent = '0';
         digit.classList.add('is-placeholder');
-        digit.classList.remove('is-value', 'is-mask');
+        digit.classList.remove('is-value');
         return;
       }
 
       digit.classList.remove('is-placeholder');
-      if (this.mask) {
-        digit.textContent = MASK_SYMBOL;
-        digit.classList.add('is-mask');
-      } else {
-        digit.textContent = value;
-        digit.classList.remove('is-mask');
-      }
+      digit.textContent = value;
       digit.classList.add('is-value');
 
       // Перезапуск анимации появления цифры.
@@ -251,11 +242,6 @@
 
     setVerifying(state) {
       this.root.classList.toggle('is-verifying', Boolean(state));
-    }
-
-    setMask(mask) {
-      this.mask = Boolean(mask);
-      this.cells.forEach((_, index) => this.renderCell(index));
     }
   }
 

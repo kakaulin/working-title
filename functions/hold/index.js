@@ -24,6 +24,14 @@ const COUNT_SESSION_BOOKINGS = `
   WHERE play_id = $play_id AND session_id = $session_id AND status IN ('HELD', 'CONFIRMED');
 `;
 
+const COUNT_EMAIL_BOOKINGS = `
+  DECLARE $play_id AS Utf8;
+  DECLARE $email AS Utf8;
+  SELECT COUNT(*) AS cnt
+  FROM bookings
+  WHERE play_id = $play_id AND email = $email AND status IN ('HELD', 'CONFIRMED');
+`;
+
 const SELECT_TAKEN_CHAIR = `
   DECLARE $play_id AS Utf8;
   DECLARE $chair_id AS Utf8;
@@ -38,12 +46,13 @@ const INSERT_HOLD = `
   DECLARE $play_id AS Utf8;
   DECLARE $chair_id AS Utf8;
   DECLARE $session_id AS Utf8;
+  DECLARE $email AS Utf8;
   DECLARE $cancel_token AS Utf8;
   DECLARE $hold_expires_at AS Timestamp;
   DECLARE $now AS Timestamp;
 
-  UPSERT INTO bookings (id, play_id, chair_id, session_id, status, hold_expires_at, cancel_token, created_at, updated_at)
-  VALUES ($id, $play_id, $chair_id, $session_id, 'HELD', $hold_expires_at, $cancel_token, $now, $now);
+  UPSERT INTO bookings (id, play_id, chair_id, session_id, email, status, hold_expires_at, cancel_token, created_at, updated_at)
+  VALUES ($id, $play_id, $chair_id, $session_id, $email, 'HELD', $hold_expires_at, $cancel_token, $now, $now);
 `;
 
 class ApiError extends Error {
@@ -140,6 +149,27 @@ async function createHold(session, input) {
     );
   }
 
+  // Лимит по email проверяем ещё до создания холда: иначе пользователь узнает о нём только на OTP.
+  if (input.email) {
+    const [byEmail] = await readRows(
+      await session.execute({
+        text: COUNT_EMAIL_BOOKINGS,
+        parameters: {
+          $play_id: TypedValues.utf8(input.play_id),
+          $email: TypedValues.utf8(input.email),
+        },
+      })
+    );
+    const emailTaken = Number((byEmail && byEmail.cnt) || 0);
+    if (emailTaken >= MAX_SEATS_PER_SESSION) {
+      return failure(
+        400,
+        'LIMIT_EXCEEDED',
+        `Вы уже забронировали максимум мест (${MAX_SEATS_PER_SESSION}) на этот спектакль`
+      );
+    }
+  }
+
   const [taken] = await readRows(
     await session.execute({
       text: SELECT_TAKEN_CHAIR,
@@ -162,6 +192,7 @@ async function createHold(session, input) {
         $play_id: TypedValues.utf8(input.play_id),
         $chair_id: TypedValues.utf8(input.chair_id),
         $session_id: TypedValues.utf8(input.session_id),
+        $email: TypedValues.utf8(input.email || ''),
         $cancel_token: TypedValues.utf8(uuidv4()),
         $hold_expires_at: TypedValues.timestamp(holdExpiresAt),
         $now: TypedValues.timestamp(now),
@@ -208,9 +239,11 @@ function parseInput(event) {
     play_id: body.play_id,
     chair_id: body.chair_id,
     session_id: body.session_id,
+    email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : '',
   };
 
-  for (const [field, value] of Object.entries(input)) {
+  for (const field of ['play_id', 'chair_id', 'session_id']) {
+    const value = input[field];
     if (typeof value !== 'string' || !value.trim()) {
       throw new ApiError(400, 'INVALID_INPUT', `Поле ${field} обязательно`);
     }

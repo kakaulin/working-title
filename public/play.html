@@ -87,9 +87,9 @@
       <p id="otp-error" class="alert alert--error" role="status" aria-live="polite" hidden></p>
 
       <div class="booking__summary">
-        <button id="otp-mask-toggle" class="btn-secondary" type="button">Показать цифры</button>
+        <span></span>
         <span>
-          <button id="otp-resend" class="btn-secondary" type="button" hidden>Запросить новый код</button>
+          <button id="otp-resend" class="btn-secondary" type="button">Запросить новый код</button>
           <button id="otp-confirm" class="btn-primary" type="button">Подтвердить</button>
         </span>
       </div>
@@ -136,7 +136,6 @@
       otpError: el('otp-error'),
       otpConfirm: el('otp-confirm'),
       otpResend: el('otp-resend'),
-      otpMaskToggle: el('otp-mask-toggle'),
     };
 
     const state = {
@@ -150,6 +149,8 @@
       cancelTokens: [],
       email: '',
       countdownId: null,
+      resendCooldownId: null,
+      resendUntil: 0,
       expiresAt: 0,
       expired: false,
       otp: null,
@@ -402,7 +403,6 @@
       clearInterval(state.countdownId);
       elements.timer.hidden = false;
       elements.modalTimer.hidden = false;
-      elements.otpResend.hidden = true;
       elements.otpConfirm.disabled = false;
       if (state.otp) {
         state.otp.setDisabled(false);
@@ -420,7 +420,6 @@
           clearInterval(state.countdownId);
           state.expired = true;
           elements.modalTimer.textContent = 'Время истекло';
-          elements.otpResend.hidden = false;
           elements.otpConfirm.disabled = true;
           if (state.otp) {
             state.otp.setDisabled(true);
@@ -432,6 +431,34 @@
 
       tick();
       state.countdownId = setInterval(tick, 1000);
+    }
+
+    /* ---------- кулдаун «Запросить новый код» ---------- */
+
+    function startResendCooldown(seconds = 60) {
+      clearInterval(state.resendCooldownId);
+      state.resendUntil = Date.now() + seconds * 1000;
+      elements.otpResend.disabled = true;
+
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((state.resendUntil - Date.now()) / 1000));
+        if (left === 0) {
+          clearInterval(state.resendCooldownId);
+          elements.otpResend.disabled = false;
+          elements.otpResend.textContent = 'Запросить новый код';
+          return;
+        }
+        elements.otpResend.textContent = `Запросить новый код (${left}с)`;
+      };
+
+      tick();
+      state.resendCooldownId = setInterval(tick, 1000);
+    }
+
+    function stopResendCooldown() {
+      clearInterval(state.resendCooldownId);
+      elements.otpResend.disabled = false;
+      elements.otpResend.textContent = 'Запросить новый код';
     }
 
     /* ---------- бронирование ---------- */
@@ -462,7 +489,12 @@
         const holds = [];
         for (const chairId of [...state.selected]) {
           holds.push(
-            await postJson('/hold', { play_id: playId, chair_id: chairId, session_id: sessionId })
+            await postJson('/hold', {
+              play_id: playId,
+              chair_id: chairId,
+              session_id: sessionId,
+              email: draft.email,
+            })
           );
         }
 
@@ -482,7 +514,11 @@
         openOtpModal();
         startCountdown(expiresAt);
       } catch (error) {
-        showAlert(`Не удалось забронировать: ${error.message}`, 'error');
+        if (error.code === 'LIMIT_EXCEEDED') {
+          showAlert('Вы уже забронировали максимум мест', 'error');
+        } else {
+          showAlert(`Не удалось забронировать: ${error.message}`, 'error');
+        }
         state.selected.clear();
         updateFormState();
         await loadPlay({ quiet: true });
@@ -500,7 +536,6 @@
         state.otp = new OtpInput({
           root: elements.otpContainer,
           length: 6,
-          mask: true,
           onChange: () => {
             elements.otpError.hidden = true;
           },
@@ -509,10 +544,12 @@
       state.otp.clear();
       state.otp.setDisabled(false);
       state.otp.focus();
+      startResendCooldown(60);
     }
 
     function closeOtpModal() {
       elements.modal.hidden = true;
+      stopResendCooldown();
     }
 
     elements.modal.addEventListener('click', (event) => {
@@ -525,12 +562,6 @@
       elements.otpError.textContent = message;
       elements.otpError.hidden = false;
     }
-
-    elements.otpMaskToggle.addEventListener('click', () => {
-      if (!state.otp) return;
-      state.otp.setMask(!state.otp.mask);
-      elements.otpMaskToggle.textContent = state.otp.mask ? 'Показать цифры' : 'Скрыть цифры';
-    });
 
     elements.otpConfirm.addEventListener('click', async () => {
       if (!state.otp || state.expired) {
@@ -572,7 +603,11 @@
     });
 
     elements.otpResend.addEventListener('click', async () => {
-      elements.otpResend.disabled = true;
+      if (elements.otpResend.disabled) {
+        return;
+      }
+      startResendCooldown(60);
+
       try {
         await postJson('/book', {
           booking_ids: state.holds,
@@ -589,8 +624,6 @@
         startCountdown(expiresAt);
       } catch (error) {
         showOtpError(`Не удалось запросить код: ${error.message}`);
-      } finally {
-        elements.otpResend.disabled = false;
       }
     });
 

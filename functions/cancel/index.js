@@ -1,9 +1,16 @@
+const nodemailer = require('nodemailer');
 const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
+const { renderTemplate, escapeHtml } = require('../mail');
 
 const SELECT_BY_TOKEN = `
   DECLARE $token AS Utf8;
-  SELECT id, status FROM bookings WHERE cancel_token = $token LIMIT 1;
+  SELECT b.id AS id, b.status AS status, b.email AS email, b.first_name AS first_name,
+         p.title AS title
+  FROM bookings AS b
+  JOIN plays AS p ON b.play_id = p.id
+  WHERE b.cancel_token = $token
+  LIMIT 1;
 `;
 
 const CANCEL_BOOKING = `
@@ -28,7 +35,7 @@ module.exports.handler = async (event, context) => {
           return { error: { statusCode: 404, code: 'BOOKING_NOT_FOUND', message: 'Бронь не найдена' } };
         }
         if (booking.status === 'CANCELLED') {
-          return { booking_id: booking.id, cancelled: true };
+          return { booking_id: booking.id, cancelled: true, already: true };
         }
 
         await (
@@ -38,7 +45,13 @@ module.exports.handler = async (event, context) => {
           })
         ).opFinished;
 
-        return { booking_id: booking.id, cancelled: true };
+        return {
+          booking_id: booking.id,
+          cancelled: true,
+          email: booking.email || '',
+          first_name: booking.firstName || '',
+          title: booking.title || '',
+        };
       },
     });
 
@@ -46,7 +59,25 @@ module.exports.handler = async (event, context) => {
       return respond(outcome.error.statusCode, { code: outcome.error.code, message: outcome.error.message });
     }
 
-    return respond(200, outcome);
+    // Письмо шлём только при реальной отмене и только если есть email (админ-брони без почты).
+    if (!outcome.already && outcome.email) {
+      try {
+        await getTransport().sendMail({
+          from: process.env.SMTP_FROM,
+          to: outcome.email,
+          subject: 'Бронь отменена',
+          text: `Здравствуйте, ${outcome.first_name || ''}! Ваша бронь на спектакль «${outcome.title}» отменена.`,
+          html: renderTemplate('cancelled', {
+            NAME: escapeHtml(outcome.first_name || 'гость'),
+            PLAY_TITLE: escapeHtml(outcome.title),
+          }),
+        });
+      } catch (error) {
+        console.error('cancelled email failed:', error);
+      }
+    }
+
+    return respond(200, { booking_id: outcome.booking_id, cancelled: true, notified: Boolean(!outcome.already && outcome.email) });
   } catch (error) {
     if (error.statusCode) {
       return respond(error.statusCode, { code: error.code, message: error.message });
@@ -55,6 +86,24 @@ module.exports.handler = async (event, context) => {
     return respond(500, { code: 'INTERNAL_ERROR', message: 'Внутренняя ошибка сервиса' });
   }
 };
+
+let transport;
+
+function getTransport() {
+  if (!transport) {
+    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
+    if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) {
+      throw new Error('SMTP_HOST, SMTP_USER, SMTP_PASS и SMTP_FROM должны быть заданы');
+    }
+    transport = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: Number(SMTP_PORT || 465),
+      secure: true,
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
+    });
+  }
+  return transport;
+}
 
 function parseToken(event) {
   const raw = event.isBase64Encoded
