@@ -1140,6 +1140,32 @@
       renderEditor();
     }
 
+    // Переименование по ключу «zone:<id>»: зону ищем в актуальном массиве редактора.
+    function renameZoneById(zoneKey) {
+      const id = String(zoneKey || '').split(':')[1];
+      const zone = state.editor.zones.find((item) => item.id === id);
+      console.log('[admin] renameZoneById', { zoneKey, id, found: Boolean(zone), label: zone && zone.label });
+
+      if (!zone) {
+        return;
+      }
+
+      const label = prompt('Название зоны', zone.label);
+      console.log('[admin] prompt returned', label);
+      if (label === null) {
+        return; // отмена — ничего не меняем
+      }
+
+      const next = label.trim();
+      if (!next) {
+        return;
+      }
+
+      zone.label = next;
+      renderEditor();
+      console.log('[admin] zone renamed →', next);
+    }
+
     // Клик по зоне: только выделение в режиме выбора. Переименование — через ПКМ.
     function handleZoneClick(zone) {
       if (state.editor.selectMode) {
@@ -1258,8 +1284,18 @@
       elements.contextMenu.hidden = false;
       elements.contextMenu.style.left = `${clientX}px`;
       elements.contextMenu.style.top = `${clientY}px`;
+
       // «Переименовать зону» показываем только для зон.
-      elements.contextMenu.querySelector('[data-action="rename"]').hidden = object.type !== 'zone';
+      const renameButton = elements.contextMenu.querySelector('[data-action="rename"]');
+      renameButton.hidden = object.type !== 'zone';
+      // Прямой обработчик: не зависит от state.contextTarget, который может сброситься.
+      renameButton.onclick = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        console.log('[admin] menu: rename clicked', object);
+        hideContextMenu();
+        renameZoneById(object.key);
+      };
     }
 
     elements.canvas.addEventListener('contextmenu', (event) => {
@@ -1273,6 +1309,11 @@
       }
 
       showContextMenu(event.clientX, event.clientY, object);
+    });
+
+    elements.contextMenu.addEventListener('pointerdown', (event) => {
+      // Меню не должно закрываться внешним обработчиком до клика по пункту.
+      event.stopPropagation();
     });
 
     elements.contextMenu.addEventListener('click', (event) => {
@@ -1294,9 +1335,8 @@
       }
 
       if (action === 'rename') {
-        if (object.type === 'zone') {
-          renameZone(object.item);
-        }
+        // Обычно обрабатывается прямым onclick в showContextMenu; здесь — запасной путь.
+        renameZoneById(object.key);
         return;
       }
 
@@ -1611,6 +1651,7 @@
         chairs: [],
         zones: [],
         taken: new Set(),
+        bookingsByChair: new Map(),
         selected: new Set(),
       };
 
@@ -1625,6 +1666,9 @@
         state.adminScheme.chairs = data.chairs;
         state.adminScheme.zones = Array.isArray(data.zones) ? data.zones : [];
         state.adminScheme.taken = new Set(data.bookings.map((booking) => booking.chair_id));
+        state.adminScheme.bookingsByChair = new Map(
+          data.bookings.map((booking) => [booking.chair_id, booking])
+        );
         renderAdminScheme();
       } catch (error) {
         showAlert(elements.schemeAlert, `Не удалось загрузить схему: ${error.message}`, 'error');
@@ -1706,13 +1750,35 @@
       updateSchemeState();
     }
 
-    elements.schemeMap.addEventListener('click', (event) => {
+    elements.schemeMap.addEventListener('click', async (event) => {
       const rect = event.target.closest('rect[data-chair-id]');
       if (!rect) {
         return;
       }
       const chairId = rect.getAttribute('data-chair-id');
+
       if (state.adminScheme.taken.has(chairId)) {
+        // Занятое место: отменить можно только админскую бронь (email пустой, имя «Администратор»).
+        const booking = state.adminScheme.bookingsByChair.get(chairId);
+        const isAdminBooking =
+          booking && ((booking.email || '') === '' || booking.first_name === 'Администратор');
+
+        if (!isAdminBooking) {
+          return;
+        }
+
+        if (!(await askConfirm('Отменить бронь на это место?'))) {
+          return;
+        }
+
+        try {
+          await request('DELETE', `/admin/bookings/${encodeURIComponent(booking.booking_id)}`);
+          showAlert(elements.schemeAlert, 'Админская бронь отменена', 'success');
+          await loadAdminScheme(state.adminScheme.playId);
+          await loadBookings(elements.bookingPlay.value);
+        } catch (error) {
+          showAlert(elements.schemeAlert, `Не удалось отменить бронь: ${error.message}`, 'error');
+        }
         return;
       }
 

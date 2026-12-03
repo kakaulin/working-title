@@ -36,7 +36,7 @@ const SELECT_ZONES = `
 
 const SELECT_ACTIVE_BOOKINGS = `
   DECLARE $play_id AS Utf8;
-  SELECT chair_id, status FROM bookings
+  SELECT id, chair_id, status, first_name, email FROM bookings
   WHERE play_id = $play_id AND status IN ('HELD', 'CONFIRMED');
 `;
 
@@ -110,8 +110,14 @@ module.exports.handler = async (event, context) => {
         width: Number(zone.width),
         height: Number(zone.height),
       })),
-      // Без персональных данных: фронтенду нужны только занятые места.
-      bookings: details.bookings.map((booking) => ({ chair_id: booking.chairId, status: booking.status })),
+      // Без лишних персональных данных, но с id/именем/email: админке нужно отличать свои брони.
+      bookings: details.bookings.map((booking) => ({
+        booking_id: booking.id,
+        chair_id: booking.chairId,
+        status: booking.status,
+        first_name: booking.firstName || '',
+        email: booking.email || '',
+      })),
     });
   } catch (error) {
     console.error('plays failed:', error);
