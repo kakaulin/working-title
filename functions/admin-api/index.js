@@ -128,6 +128,36 @@ const SELECT_BOOKING = `
   SELECT id FROM bookings WHERE id = $id;
 `;
 
+const SELECT_CHAIR = `
+  DECLARE $id AS Utf8;
+  SELECT id, is_deleted FROM chairs WHERE id = $id;
+`;
+
+const SELECT_CHAIR_HOLD = `
+  DECLARE $play_id AS Utf8;
+  DECLARE $chair_id AS Utf8;
+  SELECT id FROM bookings
+  WHERE play_id = $play_id AND chair_id = $chair_id AND status IN ('HELD', 'CONFIRMED')
+  LIMIT 1;
+`;
+
+const INSERT_ADMIN_BOOKING = `
+  DECLARE $id AS Utf8;
+  DECLARE $play_id AS Utf8;
+  DECLARE $chair_id AS Utf8;
+  DECLARE $cancel_token AS Utf8;
+  DECLARE $now AS Timestamp;
+
+  UPSERT INTO bookings (
+    id, play_id, chair_id, first_name, last_name, email, status,
+    hold_expires_at, cancel_token, session_id, created_at, updated_at
+  )
+  VALUES (
+    $id, $play_id, $chair_id, 'Администратор', 'Администратор', '', 'CONFIRMED',
+    $now, $cancel_token, 'admin', $now, $now
+  );
+`;
+
 const CANCEL_BOOKING = `
   DECLARE $id AS Utf8;
   DECLARE $now AS Timestamp;
@@ -272,7 +302,7 @@ module.exports.handler = async (event, context) => {
     const driver = await getDriver();
     const handler = {
       plays: { GET: listPlays, POST: createPlay, PUT: updatePlay, DELETE: deletePlay },
-      bookings: { GET: listBookings, DELETE: cancelBooking },
+      bookings: { GET: listBookings, POST: createAdminBookings, DELETE: cancelBooking },
       halls: {
         GET: listHalls,
         POST: createHall,
@@ -501,8 +531,83 @@ async function listBookings({ driver, event }) {
   );
 }
 
-async function cancelBooking({ driver, id }) {
-  if (!id) {
+// Админская бронь: места подтверждаются сразу, без OTP и писем. Занятые места пропускаются.
+async function createAdminBookings({ driver, event }) {
+  const body = parseBody(event);
+  const playId = typeof body.play_id === 'string' ? body.play_id.trim() : '';
+  const chairIds = Array.isArray(body.chair_ids)
+    ? body.chair_ids.filter((id) => typeof id === 'string' && id.trim())
+    : [];
+
+  if (!playId) {
+    throw httpError(400, 'INVALID_INPUT', 'Поле play_id обязательно');
+  }
+  if (chairIds.length === 0) {
+    throw httpError(400, 'INVALID_INPUT', 'Выберите хотя бы одно место');
+  }
+
+  const now = new Date();
+
+  const outcome = await driver.queryClient.doTx({
+    fn: async (session) => {
+      const [play] = await readRows(
+        await session.execute({ text: SELECT_PLAY, parameters: { $id: TypedValues.utf8(playId) } })
+      );
+      if (!play) {
+        return { error: { statusCode: 404, code: 'PLAY_NOT_FOUND', message: 'Спектакль не найден' } };
+      }
+
+      const created = [];
+      const skipped = [];
+
+      for (const chairId of chairIds) {
+        const [chair] = await readRows(
+          await session.execute({ text: SELECT_CHAIR, parameters: { $id: TypedValues.utf8(chairId) } })
+        );
+        if (!chair || chair.isDeleted) {
+          skipped.push({ chair_id: chairId, reason: 'CHAIR_NOT_FOUND' });
+          continue;
+        }
+
+        const [busy] = await readRows(
+          await session.execute({
+            text: SELECT_CHAIR_HOLD,
+            parameters: { $play_id: TypedValues.utf8(playId), $chair_id: TypedValues.utf8(chairId) },
+          })
+        );
+        if (busy) {
+          skipped.push({ chair_id: chairId, reason: 'SEAT_TAKEN' });
+          continue;
+        }
+
+        const bookingId = randomUUID();
+        await (
+          await session.execute({
+            text: INSERT_ADMIN_BOOKING,
+            parameters: {
+              $id: TypedValues.utf8(bookingId),
+              $play_id: TypedValues.utf8(playId),
+              $chair_id: TypedValues.utf8(chairId),
+              $cancel_token: TypedValues.utf8(randomUUID()),
+              $now: TypedValues.timestamp(now),
+            },
+          })
+        ).opFinished;
+
+        created.push({ booking_id: bookingId, chair_id: chairId });
+      }
+
+      return { created, skipped };
+    },
+  });
+
+  if (outcome.error) {
+    return respond(outcome.error.statusCode, outcome.error);
+  }
+  return respond(200, { created: outcome.created, skipped: outcome.skipped });
+}
+
+async function cancelBooking({ driver, id }) {  if (!id) {
     throw httpError(400, 'INVALID_INPUT', 'Не указан id брони');
   }
   const now = new Date();

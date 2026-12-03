@@ -223,6 +223,35 @@ paths:
         function_id: "d4edprk0og4jb91gujpf"
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
+    post:
+      operationId: adminCreateBookings
+      summary: Админская бронь мест (сразу CONFIRMED, без OTP и писем)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminBookingRequest"
+      responses:
+        "200":
+          description: Созданные и пропущенные (занятые) места
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminBookingResponse"
+        "400":
+          description: Неверные данные
+        "401":
+          description: Нет или истёк токен
+        "404":
+          description: Спектакль не найден
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
 
   /admin/bookings/{id}:
     parameters:
@@ -822,6 +851,40 @@ components:
         chair_number:
           type: integer
           nullable: true
+        chair_label:
+          type: string
+          nullable: true
+    AdminBookingRequest:
+      type: object
+      required: [play_id, chair_ids]
+      properties:
+        play_id:
+          type: string
+        chair_ids:
+          type: array
+          items:
+            type: string
+    AdminBookingResponse:
+      type: object
+      properties:
+        created:
+          type: array
+          items:
+            type: object
+            properties:
+              booking_id:
+                type: string
+              chair_id:
+                type: string
+        skipped:
+          type: array
+          items:
+            type: object
+            properties:
+              chair_id:
+                type: string
+              reason:
+                type: string
     HallFull:
       type: object
       properties:

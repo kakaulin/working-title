@@ -4,7 +4,7 @@ const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
 const { renderTemplate, escapeHtml } = require('../mail');
 
-const OTP_TTL_MINUTES = 15;
+const OTP_TTL_MINUTES = 10;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Алиасы обязательны: при JOIN YDB добавляет префикс алиаса к именам колонок.

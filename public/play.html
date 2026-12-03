@@ -41,18 +41,7 @@
     <section class="booking" aria-labelledby="booking-title">
       <h2 id="booking-title">Бронирование</h2>
 
-      <!-- Шаг 1: выбор мест и холд на 10 минут -->
-      <div id="step-hold" class="booking__step">
-        <div class="booking__summary">
-          <span id="selection-counter" class="counter">Выбрано: <strong>0</strong> из 3</span>
-          <button id="hold-button" class="btn-primary" type="button" disabled>
-            Забронировать выбранные места
-          </button>
-        </div>
-      </div>
-
-      <!-- Шаг 2: контакты и отправка OTP -->
-      <form id="book-form" class="booking__step" hidden>
+      <form id="booking-form" class="booking__step">
         <div class="booking__grid">
           <div class="field">
             <label for="first-name">Имя</label>
@@ -67,75 +56,87 @@
             <input id="email" name="email" type="email" autocomplete="email" required>
           </div>
         </div>
+
         <div class="booking__summary">
-          <span class="counter">Шаг 2 из 3: получите код на почту</span>
-          <button id="book-button" class="btn-primary" type="submit">Получить код по почте</button>
+          <span id="selection-counter" class="counter">Выбрано: <strong>0</strong> из 3</span>
+          <button id="book-button" class="btn-primary" type="submit" disabled>Забронировать места</button>
         </div>
+
+        <p id="hold-timer" class="timer" hidden></p>
+        <p id="alert" class="alert" role="status" aria-live="polite" hidden></p>
       </form>
 
-      <!-- Шаг 3: ввод OTP -->
-      <form id="confirm-form" class="booking__step" hidden>
-        <div class="booking__grid">
-          <div class="field">
-            <label for="otp-code">Код из письма</label>
-            <input id="otp-code" name="otp_code" type="text" inputmode="numeric" pattern="\d{6}"
-                   maxlength="6" autocomplete="one-time-code" placeholder="123456" required>
-          </div>
-        </div>
-        <div class="booking__summary">
-          <span class="counter">Шаг 3 из 3: подтвердите бронь</span>
-          <button id="confirm-button" class="btn-primary" type="submit">Подтвердить бронь</button>
-        </div>
-      </form>
-
-      <!-- Готово -->
       <div id="done-block" class="booking__step" hidden>
         <p><strong>Бронь подтверждена!</strong> Ждём вас в театре.</p>
         <button id="cancel-button" class="btn-primary" type="button">Отменить бронь</button>
       </div>
-
-      <p id="hold-timer" class="timer" hidden></p>
-      <p id="alert" class="alert" role="status" aria-live="polite" hidden></p>
     </section>
   </main>
 
   <footer class="site-footer">Театр «Рабочее название»</footer>
 
+  <!-- OTP-модалка -->
+  <div id="otp-modal" class="modal" hidden>
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="otp-title">
+      <h2 id="otp-title">Подтверждение брони</h2>
+      <p class="counter">Код отправлен на <strong id="otp-email"></strong></p>
+      <p id="otp-timer" class="timer"></p>
+
+      <div id="otp-container"></div>
+
+      <p id="otp-error" class="alert alert--error" role="status" aria-live="polite" hidden></p>
+
+      <div class="booking__summary">
+        <button id="otp-mask-toggle" class="btn-secondary" type="button">Показать цифры</button>
+        <span>
+          <button id="otp-resend" class="btn-secondary" type="button" hidden>Запросить новый код</button>
+          <button id="otp-confirm" class="btn-primary" type="button">Подтвердить</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
   <script src="config.js"></script>
   <script src="config.local.js"></script>
+  <script src="otp-input.js"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const MAX_SEATS = 3;
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const STORAGE = {
-      holds: 'wt-holds',
-      expiresAt: 'wt-hold-expires-at',
       draft: 'wt-booking-draft',
-      tokens: 'wt-cancel-tokens',
       session: 'wt-session-id',
+      holds: 'wt-holds',
     };
 
     const playId = new URLSearchParams(location.search).get('id');
 
+    const el = (id) => document.getElementById(id);
+
     const elements = {
-      title: document.getElementById('play-title'),
-      meta: document.getElementById('play-meta'),
-      description: document.getElementById('play-description'),
-      poster: document.getElementById('play-poster'),
-      map: document.getElementById('hall-map'),
-      status: document.getElementById('hall-status'),
-      info: document.getElementById('hall-info'),
-      counter: document.getElementById('selection-counter'),
-      timer: document.getElementById('hold-timer'),
-      alert: document.getElementById('alert'),
-      stepHold: document.getElementById('step-hold'),
-      bookForm: document.getElementById('book-form'),
-      confirmForm: document.getElementById('confirm-form'),
-      doneBlock: document.getElementById('done-block'),
-      holdButton: document.getElementById('hold-button'),
-      bookButton: document.getElementById('book-button'),
-      confirmButton: document.getElementById('confirm-button'),
-      cancelButton: document.getElementById('cancel-button'),
+      title: el('play-title'),
+      meta: el('play-meta'),
+      description: el('play-description'),
+      poster: el('play-poster'),
+      map: el('hall-map'),
+      status: el('hall-status'),
+      info: el('hall-info'),
+      counter: el('selection-counter'),
+      timer: el('hold-timer'),
+      alert: el('alert'),
+      form: el('booking-form'),
+      bookButton: el('book-button'),
+      doneBlock: el('done-block'),
+      cancelButton: el('cancel-button'),
+
+      modal: el('otp-modal'),
+      modalEmail: el('otp-email'),
+      modalTimer: el('otp-timer'),
+      otpContainer: el('otp-container'),
+      otpError: el('otp-error'),
+      otpConfirm: el('otp-confirm'),
+      otpResend: el('otp-resend'),
+      otpMaskToggle: el('otp-mask-toggle'),
     };
 
     const state = {
@@ -149,7 +150,12 @@
       cancelTokens: [],
       email: '',
       countdownId: null,
+      expiresAt: 0,
+      expired: false,
+      otp: null,
     };
+
+    /* ---------- данные и схема ---------- */
 
     function formatDate(iso) {
       return new Date(iso).toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' });
@@ -172,7 +178,9 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.message || `HTTP ${response.status}`);
+        const error = new Error(data.message || `HTTP ${response.status}`);
+        error.code = data.code;
+        throw error;
       }
       return data;
     }
@@ -213,11 +221,10 @@
         state.held = new Set(
           bookings.filter((booking) => booking.status === 'HELD').map((booking) => booking.chair_id)
         );
-        // После перезагрузки данных выбранными могут остаться только свободные места.
         state.selected = new Set([...state.selected].filter((id) => !state.taken.has(id)));
 
         renderHall();
-        updateSelection();
+        updateFormState();
         elements.status.textContent = '';
       } catch (error) {
         elements.status.textContent = `Не удалось загрузить зал: ${error.message}`;
@@ -225,12 +232,8 @@
     }
 
     function seatClass(chairId) {
-      if (state.held.has(chairId)) {
-        return 'seat seat--held';
-      }
-      if (state.taken.has(chairId)) {
-        return 'seat seat--taken';
-      }
+      if (state.held.has(chairId)) return 'seat seat--held';
+      if (state.taken.has(chairId)) return 'seat seat--taken';
       return state.selected.has(chairId) ? 'seat seat--selected' : 'seat seat--free';
     }
 
@@ -238,6 +241,7 @@
       const cols = Number((state.hall && state.hall.grid_cols) || 30);
       const rows = Number((state.hall && state.hall.grid_rows) || 20);
       const cellSize = 40;
+
       const svg = document.createElementNS(SVG_NS, 'svg');
       svg.setAttribute('viewBox', `0 0 ${cols * cellSize} ${rows * cellSize}`);
       svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
@@ -252,7 +256,6 @@
       background.setAttribute('class', 'hall-background');
       svg.append(background);
 
-      // Зоны (сцена, вход) под стульями
       for (const zone of state.zones) {
         const inset = 4;
         const rect = document.createElementNS(SVG_NS, 'rect');
@@ -291,13 +294,9 @@
         rect.setAttribute('rx', String(Math.max(4, (cellSize - padding * 2) * 0.15)));
         rect.setAttribute('class', seatClass(chair.id));
         rect.setAttribute('data-chair-id', chair.id);
-        rect.setAttribute('data-chair-number', String(chair.number));
         rect.setAttribute('tabindex', state.taken.has(chair.id) ? '-1' : '0');
         rect.setAttribute('role', 'button');
-        rect.setAttribute(
-          'aria-label',
-          `Место ${chair.number}${state.taken.has(chair.id) ? ', занято' : ''}`
-        );
+        rect.setAttribute('aria-label', `Место ${chair.label || chair.number}${state.taken.has(chair.id) ? ', занято' : ''}`);
 
         const label = document.createElementNS(SVG_NS, 'text');
         label.setAttribute('class', 'seat__number');
@@ -310,13 +309,23 @@
       }
 
       elements.map.replaceChildren(svg);
-      elements.info.textContent = `Мест: ${state.chairs.length}, занято: ${state.taken.size}`;
+      const free = state.chairs.filter((chair) => !state.taken.has(chair.id)).length;
+      elements.info.textContent = `Мест: ${state.chairs.length}, свободно: ${free}`;
     }
 
-    function updateSelection() {
+    /* ---------- выбор мест и состояние формы ---------- */
+
+    function updateFormState() {
       const count = state.selected.size;
       elements.counter.innerHTML = `Выбрано: <strong>${count}</strong> из ${MAX_SEATS}`;
-      elements.holdButton.disabled = count === 0 || state.holds.length > 0;
+
+      const fields = elements.form.elements;
+      const filled =
+        fields.first_name.value.trim().length > 0 &&
+        fields.last_name.value.trim().length > 0 &&
+        fields.email.value.trim().length > 0;
+
+      elements.bookButton.disabled = !(count >= 1 && count <= MAX_SEATS && filled);
     }
 
     function repaintSeat(chairId) {
@@ -342,7 +351,7 @@
       }
 
       repaintSeat(chairId);
-      updateSelection();
+      updateFormState();
     }
 
     elements.map.addEventListener('click', (event) => {
@@ -363,10 +372,16 @@
       }
     });
 
+    elements.form.addEventListener('input', updateFormState);
+
     function showAlert(message, kind) {
       elements.alert.textContent = message;
       elements.alert.className = kind ? `alert alert--${kind}` : 'alert';
       elements.alert.hidden = false;
+    }
+
+    function hideAlert() {
+      elements.alert.hidden = true;
     }
 
     function getSessionId() {
@@ -379,175 +394,157 @@
       return generated;
     }
 
-    function getHolds() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE.holds) || '[]');
-      } catch (error) {
-        return [];
-      }
-    }
-
-    function saveHolds(ids, expiresAt) {
-      state.holds = ids;
-      localStorage.setItem(STORAGE.holds, JSON.stringify(ids));
-      if (expiresAt) {
-        localStorage.setItem(STORAGE.expiresAt, String(expiresAt));
-      }
-    }
-
-    function clearHolds() {
-      state.holds = [];
-      localStorage.removeItem(STORAGE.holds);
-      localStorage.removeItem(STORAGE.expiresAt);
-    }
-
-    function showStep(step) {
-      elements.stepHold.hidden = step !== 'hold';
-      elements.bookForm.hidden = step !== 'book';
-      elements.confirmForm.hidden = step !== 'confirm';
-      elements.doneBlock.hidden = step !== 'done';
-    }
+    /* ---------- таймер ---------- */
 
     function startCountdown(expiresAt) {
+      state.expiresAt = expiresAt;
+      state.expired = false;
       clearInterval(state.countdownId);
       elements.timer.hidden = false;
+      elements.modalTimer.hidden = false;
+      elements.otpResend.hidden = true;
+      elements.otpConfirm.disabled = false;
+      if (state.otp) {
+        state.otp.setDisabled(false);
+      }
 
       const tick = () => {
         const left = Math.max(0, expiresAt - Date.now());
-        if (left === 0) {
-          clearInterval(state.countdownId);
-          elements.timer.hidden = true;
-          clearHolds();
-          showStep('hold');
-          showAlert('Время удержания истекло. Выберите места заново.', 'error');
-          state.selected.clear();
-          updateSelection();
-          loadPlay({ quiet: true });
-          return;
-        }
-
         const minutes = Math.floor(left / 60000);
         const seconds = Math.floor((left % 60000) / 1000);
-        elements.timer.textContent = `Места удерживаются ${minutes}:${String(seconds).padStart(2, '0')}`;
+        const text = `Места удерживаются ${minutes}:${String(seconds).padStart(2, '0')}`;
+        elements.timer.textContent = text;
+        elements.modalTimer.textContent = text;
+
+        if (left === 0) {
+          clearInterval(state.countdownId);
+          state.expired = true;
+          elements.modalTimer.textContent = 'Время истекло';
+          elements.otpResend.hidden = false;
+          elements.otpConfirm.disabled = true;
+          if (state.otp) {
+            state.otp.setDisabled(true);
+            state.otp.setError(true);
+          }
+          showOtpError('Время истекло. Запросите новый код.');
+        }
       };
 
       tick();
       state.countdownId = setInterval(tick, 1000);
     }
 
-    function restoreHolds() {
-      const ids = getHolds();
-      const expiresAt = Number(localStorage.getItem(STORAGE.expiresAt) || 0);
-      const draft = localStorage.getItem(STORAGE.draft);
+    /* ---------- бронирование ---------- */
 
-      if (draft) {
-        try {
-          const saved = JSON.parse(draft);
-          elements.bookForm.first_name.value = saved.first_name || '';
-          elements.bookForm.last_name.value = saved.last_name || '';
-          elements.bookForm.email.value = saved.email || '';
-          state.email = saved.email || '';
-        } catch (error) {
-          /* испорченный черновик просто игнорируем */
-        }
+    elements.form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const fields = elements.form.elements;
+      const draft = {
+        first_name: fields.first_name.value.trim(),
+        last_name: fields.last_name.value.trim(),
+        email: fields.email.value.trim().toLowerCase(),
+      };
+      if (!draft.first_name || !draft.last_name || !draft.email) {
+        showAlert('Заполните имя, фамилию и email', 'error');
+        return;
       }
-
-      if (ids.length > 0 && expiresAt > Date.now()) {
-        state.holds = ids;
-        showStep('book');
-        startCountdown(expiresAt);
-        showAlert('Места удерживаются. Получите код на почту, чтобы подтвердить бронь.', 'success');
-      }
-    }
-
-    // Шаг 1: холд выбранных мест
-    elements.holdButton.addEventListener('click', async () => {
       if (state.selected.size === 0) {
         showAlert('Выберите хотя бы одно место', 'error');
         return;
       }
 
-      const sessionId = getSessionId();
-      const chairIds = [...state.selected];
-      const holds = [];
-
-      elements.holdButton.disabled = true;
+      elements.bookButton.disabled = true;
       showAlert('Удерживаем места…', null);
 
       try {
-        for (const chairId of chairIds) {
-          const hold = await postJson('/hold', {
-            play_id: playId,
-            chair_id: chairId,
-            session_id: sessionId,
-          });
-          holds.push(hold);
+        const sessionId = getSessionId();
+        const holds = [];
+        for (const chairId of [...state.selected]) {
+          holds.push(
+            await postJson('/hold', { play_id: playId, chair_id: chairId, session_id: sessionId })
+          );
         }
 
-        const expiresAt = Math.min(...holds.map((hold) => new Date(hold.hold_expires_at).getTime()));
-        saveHolds(holds.map((hold) => hold.booking_id), expiresAt);
-        state.selected.clear();
-        updateSelection();
-
-        showStep('book');
-        startCountdown(expiresAt);
-        showAlert('Места удерживаются 10 минут. Укажите контакты и получите код.', 'success');
-        await loadPlay({ quiet: true });
-      } catch (error) {
-        showAlert(`Не удалось забронировать: ${error.message}. Схема зала обновлена.`, 'error');
-        state.selected.clear();
-        updateSelection();
-        await loadPlay({ quiet: true });
-      }
-    });
-
-    // Шаг 2: отправка OTP
-    elements.bookForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-
-      const draft = {
-        first_name: elements.bookForm.first_name.value.trim(),
-        last_name: elements.bookForm.last_name.value.trim(),
-        email: elements.bookForm.email.value.trim().toLowerCase(),
-      };
-
-      if (!draft.first_name || !draft.last_name || !draft.email) {
-        showAlert('Заполните имя, фамилию и email', 'error');
-        return;
-      }
-
-      elements.bookButton.disabled = true;
-      showAlert('Отправляем код…', null);
-
-      try {
-        await postJson('/book', { booking_ids: state.holds, ...draft });
-
+        state.holds = holds.map((hold) => hold.booking_id);
         state.email = draft.email;
+        localStorage.setItem(STORAGE.holds, JSON.stringify(state.holds));
         localStorage.setItem(STORAGE.draft, JSON.stringify({ ...draft, play_id: playId }));
 
-        showStep('confirm');
-        showAlert(`Код отправлен на ${draft.email}. Он действует 15 минут.`, 'success');
-        document.getElementById('otp-code').focus();
-      } catch (error) {
-        showAlert(`Не удалось отправить код: ${error.message}`, 'error');
+        await postJson('/book', { booking_ids: state.holds, ...draft });
+
+        const expiresAt = Math.min(...holds.map((hold) => new Date(hold.hold_expires_at).getTime()));
+        state.selected.clear();
+        updateFormState();
         await loadPlay({ quiet: true });
-      } finally {
-        elements.bookButton.disabled = false;
+
+        hideAlert();
+        openOtpModal();
+        startCountdown(expiresAt);
+      } catch (error) {
+        showAlert(`Не удалось забронировать: ${error.message}`, 'error');
+        state.selected.clear();
+        updateFormState();
+        await loadPlay({ quiet: true });
       }
     });
 
-    // Шаг 3: подтверждение брони
-    elements.confirmForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
+    /* ---------- OTP-модалка ---------- */
 
-      const code = elements.confirmForm.otp_code.value.trim();
-      if (!/^\d{6}$/.test(code)) {
-        showAlert('Код должен состоять из 6 цифр', 'error');
+    function openOtpModal() {
+      elements.modalEmail.textContent = state.email;
+      elements.otpError.hidden = true;
+      elements.modal.hidden = false;
+
+      if (!state.otp) {
+        state.otp = new OtpInput({
+          root: elements.otpContainer,
+          length: 6,
+          mask: true,
+          onChange: () => {
+            elements.otpError.hidden = true;
+          },
+        });
+      }
+      state.otp.clear();
+      state.otp.setDisabled(false);
+      state.otp.focus();
+    }
+
+    function closeOtpModal() {
+      elements.modal.hidden = true;
+    }
+
+    elements.modal.addEventListener('click', (event) => {
+      if (event.target === elements.modal) {
+        closeOtpModal();
+      }
+    });
+
+    function showOtpError(message) {
+      elements.otpError.textContent = message;
+      elements.otpError.hidden = false;
+    }
+
+    elements.otpMaskToggle.addEventListener('click', () => {
+      if (!state.otp) return;
+      state.otp.setMask(!state.otp.mask);
+      elements.otpMaskToggle.textContent = state.otp.mask ? 'Показать цифры' : 'Скрыть цифры';
+    });
+
+    elements.otpConfirm.addEventListener('click', async () => {
+      if (!state.otp || state.expired) {
+        return;
+      }
+      const code = state.otp.getValue();
+      if (code.length !== 6) {
+        state.otp.setError(true);
+        showOtpError('Введите все 6 цифр');
         return;
       }
 
-      elements.confirmButton.disabled = true;
-      showAlert('Проверяем код…', null);
+      elements.otpConfirm.disabled = true;
+      state.otp.setVerifying(true);
 
       try {
         const result = await postJson('/confirm', {
@@ -557,42 +554,58 @@
         });
 
         state.cancelTokens = result.bookings.map((booking) => booking.cancel_token).filter(Boolean);
-        localStorage.setItem(STORAGE.tokens, JSON.stringify(state.cancelTokens));
-
         clearInterval(state.countdownId);
         elements.timer.hidden = true;
-        clearHolds();
-
-        showStep('done');
+        closeOtpModal();
+        state.holds = [];
+        elements.form.hidden = true;
+        elements.doneBlock.hidden = false;
         showAlert('Бронь подтверждена!', 'success');
         await loadPlay({ quiet: true });
       } catch (error) {
-        showAlert(`Не удалось подтвердить бронь: ${error.message}`, 'error');
-        await loadPlay({ quiet: true });
+        state.otp.setError(true);
+        showOtpError(error.message);
       } finally {
-        elements.confirmButton.disabled = false;
+        state.otp.setVerifying(false);
+        elements.otpConfirm.disabled = state.expired;
       }
     });
 
-    // Отмена подтверждённой брони
+    elements.otpResend.addEventListener('click', async () => {
+      elements.otpResend.disabled = true;
+      try {
+        await postJson('/book', {
+          booking_ids: state.holds,
+          first_name: elements.form.elements.first_name.value.trim(),
+          last_name: elements.form.elements.last_name.value.trim(),
+          email: state.email,
+        });
+
+        // Новый код живёт 10 минут; холды тоже продлеваются на 10 минут.
+        const expiresAt = Date.now() + 10 * 60 * 1000;
+        state.otp.clear();
+        state.otp.setDisabled(false);
+        elements.otpError.hidden = true;
+        startCountdown(expiresAt);
+      } catch (error) {
+        showOtpError(`Не удалось запросить код: ${error.message}`);
+      } finally {
+        elements.otpResend.disabled = false;
+      }
+    });
+
     elements.cancelButton.addEventListener('click', async () => {
       if (state.cancelTokens.length === 0) {
-        showAlert('Нет данных для отмены', 'error');
         return;
       }
-
       elements.cancelButton.disabled = true;
-      showAlert('Отменяем бронь…', null);
-
       try {
         for (const token of state.cancelTokens) {
           await postJson('/cancel', { token });
         }
-
         state.cancelTokens = [];
-        localStorage.removeItem(STORAGE.tokens);
-
-        showStep('hold');
+        elements.doneBlock.hidden = true;
+        elements.form.hidden = false;
         showAlert('Бронь отменена.', 'success');
         await loadPlay({ quiet: true });
       } catch (error) {
@@ -602,7 +615,21 @@
       }
     });
 
-    loadPlay().then(restoreHolds);
+    (function restoreDraft() {
+      const draft = localStorage.getItem(STORAGE.draft);
+      if (!draft) return;
+      try {
+        const saved = JSON.parse(draft);
+        const fields = elements.form.elements;
+        fields.first_name.value = saved.first_name || '';
+        fields.last_name.value = saved.last_name || '';
+        fields.email.value = saved.email || '';
+      } catch (error) {
+        /* битый черновик игнорируем */
+      }
+    })();
+
+    loadPlay().then(updateFormState);
   </script>
 </body>
 </html>

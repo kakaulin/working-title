@@ -29,6 +29,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 /* ---------- Шрифты ---------- */
 
 /* Druk Cyr — заголовки */
@@ -943,6 +947,139 @@ a {
   display: flex;
   gap: 12px;
   justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* ---------- OTP-ввод ---------- */
+
+.otp-input {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.otp-cell {
+  position: relative;
+  width: 36px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.otp-cell.is-active {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 25%, transparent);
+}
+
+.otp-input.is-error .otp-cell {
+  border-color: var(--destructive);
+}
+
+.otp-cell__field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: transparent;
+  caret-color: transparent;
+  text-align: center;
+  font: inherit;
+  font-size: 16px;
+  opacity: 0.01;
+}
+
+.otp-cell__digit {
+  position: relative;
+  z-index: 1;
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--foreground);
+  pointer-events: none;
+  user-select: none;
+  animation: otp-digit-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.otp-cell__digit.is-placeholder {
+  color: color-mix(in srgb, var(--muted-foreground) 45%, transparent);
+}
+
+.otp-cell__digit.is-mask {
+  font-size: 18px;
+}
+
+.otp-separator {
+  width: 8px;
+  height: 2px;
+  margin: 0 10px;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+  opacity: 0.5;
+}
+
+.otp-input.is-shaking {
+  animation: otp-shake 0.4s ease;
+}
+
+.otp-input.is-verifying .otp-cell {
+  animation: otp-pulse 0.6s ease-in-out infinite;
+}
+
+.otp-input.is-disabled .otp-cell {
+  opacity: 0.4;
+}
+
+@keyframes otp-digit-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes otp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes otp-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
 
 .hall__map--editor svg {

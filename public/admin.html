@@ -100,6 +100,19 @@
 
           <p id="plays-alert" class="alert" role="status" aria-live="polite" hidden></p>
         </form>
+
+        <section id="admin-play-scheme" class="admin__form" hidden>
+          <h2>Брони на этот спектакль</h2>
+          <p class="counter">Клик по свободному месту выбирает его. Занятые и удерживаемые места недоступны.</p>
+          <div id="admin-scheme-map" class="hall__map"></div>
+          <div class="booking__summary">
+            <span id="admin-scheme-counter" class="counter">Выбрано: <strong>0</strong></span>
+            <button id="admin-book-seats" class="btn-primary" type="button" disabled>
+              Забронировать выбранные
+            </button>
+          </div>
+          <p id="admin-scheme-alert" class="alert" role="status" aria-live="polite" hidden></p>
+        </section>
       </div>
 
       <!-- Брони -->
@@ -268,6 +281,12 @@
       modalText: el('modal-text'),
       modalCancel: el('modal-cancel'),
       modalConfirm: el('modal-confirm'),
+
+      scheme: el('admin-play-scheme'),
+      schemeMap: el('admin-scheme-map'),
+      schemeCounter: el('admin-scheme-counter'),
+      schemeButton: el('admin-book-seats'),
+      schemeAlert: el('admin-scheme-alert'),
     };
 
     const HINTS = {
@@ -294,6 +313,7 @@
         selectMode: false,
         contextTarget: null,
       },
+      adminScheme: { playId: null, hall: null, chairs: [], zones: [], taken: new Set(), selected: new Set() },
     };
 
     /* ---------- инфраструктура ---------- */
@@ -462,6 +482,7 @@
       elements.playFormMode.textContent = `ID: ${play.id}`;
       fillPlayForm(play);
       hideAlert(elements.playsAlert);
+      loadAdminScheme(play.id);
       elements.playForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -470,6 +491,7 @@
       elements.playForm.reset();
       elements.playFormTitle.textContent = 'Новый спектакль';
       elements.playFormMode.textContent = 'Создание';
+      elements.scheme.hidden = true;
       hideAlert(elements.playsAlert);
     }
 
@@ -1577,6 +1599,160 @@
         showAlert(elements.hallAlert, `Не удалось перечитать схему: ${error.message}`, 'error');
       }
     }
+
+    /* ---------- админская бронь на схеме ---------- */
+
+    async function loadAdminScheme(playId) {
+      elements.scheme.hidden = false;
+      hideAlert(elements.schemeAlert);
+      state.adminScheme = {
+        playId,
+        hall: null,
+        chairs: [],
+        zones: [],
+        taken: new Set(),
+        selected: new Set(),
+      };
+
+      try {
+        const response = await fetch(`${API_BASE}/plays/${encodeURIComponent(playId)}`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || `HTTP ${response.status}`);
+        }
+
+        state.adminScheme.hall = data.hall;
+        state.adminScheme.chairs = data.chairs;
+        state.adminScheme.zones = Array.isArray(data.zones) ? data.zones : [];
+        state.adminScheme.taken = new Set(data.bookings.map((booking) => booking.chair_id));
+        renderAdminScheme();
+      } catch (error) {
+        showAlert(elements.schemeAlert, `Не удалось загрузить схему: ${error.message}`, 'error');
+      }
+    }
+
+    function schemeSeatClass(chairId) {
+      if (state.adminScheme.taken.has(chairId)) {
+        return 'seat seat--taken';
+      }
+      return state.adminScheme.selected.has(chairId) ? 'seat seat--selected' : 'seat seat--free';
+    }
+
+    function updateSchemeState() {
+      const count = state.adminScheme.selected.size;
+      elements.schemeCounter.innerHTML = `Выбрано: <strong>${count}</strong>`;
+      elements.schemeButton.disabled = count === 0;
+    }
+
+    function renderAdminScheme() {
+      const hall = state.adminScheme.hall;
+      if (!hall) {
+        return;
+      }
+
+      const cols = Number(hall.grid_cols) || 30;
+      const rows = Number(hall.grid_rows) || 20;
+      const cellSize = 36;
+
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${cols * cellSize} ${rows * cellSize}`);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svg.setAttribute('role', 'group');
+      svg.setAttribute('aria-label', 'Схема зала для админской брони');
+
+      const background = document.createElementNS(SVG_NS, 'rect');
+      background.setAttribute('width', String(cols * cellSize));
+      background.setAttribute('height', String(rows * cellSize));
+      background.setAttribute('class', 'hall-background');
+      svg.append(background);
+
+      for (const zone of state.adminScheme.zones) {
+        const inset = 4;
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(zone.grid_x * cellSize + inset));
+        rect.setAttribute('y', String(zone.grid_y * cellSize + inset));
+        rect.setAttribute('width', String(zone.width * cellSize - inset * 2));
+        rect.setAttribute('height', String(zone.height * cellSize - inset * 2));
+        rect.setAttribute('rx', '4');
+        rect.setAttribute('fill', zone.color);
+        rect.setAttribute('stroke', '#52525b');
+        rect.setAttribute('stroke-width', '1');
+        svg.append(rect);
+      }
+
+      for (const chair of state.adminScheme.chairs) {
+        const padding = 4;
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(chair.grid_x * cellSize + padding));
+        rect.setAttribute('y', String(chair.grid_y * cellSize + padding));
+        rect.setAttribute('width', String(cellSize - padding * 2));
+        rect.setAttribute('height', String(cellSize - padding * 2));
+        rect.setAttribute('rx', '5');
+        rect.setAttribute('class', schemeSeatClass(chair.id));
+        rect.setAttribute('data-chair-id', chair.id);
+        svg.append(rect);
+
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('x', String(chair.grid_x * cellSize + cellSize / 2));
+        label.setAttribute('y', String(chair.grid_y * cellSize + cellSize / 2));
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('dominant-baseline', 'central');
+        label.setAttribute('class', 'seat__number');
+        label.textContent = chair.label || String(chair.number);
+        svg.append(label);
+      }
+
+      elements.schemeMap.replaceChildren(svg);
+      updateSchemeState();
+    }
+
+    elements.schemeMap.addEventListener('click', (event) => {
+      const rect = event.target.closest('rect[data-chair-id]');
+      if (!rect) {
+        return;
+      }
+      const chairId = rect.getAttribute('data-chair-id');
+      if (state.adminScheme.taken.has(chairId)) {
+        return;
+      }
+
+      if (state.adminScheme.selected.has(chairId)) {
+        state.adminScheme.selected.delete(chairId);
+      } else {
+        state.adminScheme.selected.add(chairId);
+      }
+      renderAdminScheme();
+    });
+
+    elements.schemeButton.addEventListener('click', async () => {
+      const chairIds = [...state.adminScheme.selected];
+      if (chairIds.length === 0) {
+        return;
+      }
+
+      elements.schemeButton.disabled = true;
+      showAlert(elements.schemeAlert, 'Бронируем…', null);
+
+      try {
+        const result = await request('POST', '/admin/bookings', {
+          play_id: state.adminScheme.playId,
+          chair_ids: chairIds,
+        });
+        const created = result.created ? result.created.length : 0;
+        const skipped = result.skipped ? result.skipped.length : 0;
+        showAlert(
+          elements.schemeAlert,
+          skipped > 0 ? `Забронировано: ${created}, пропущено (занято): ${skipped}` : `Забронировано мест: ${created}`,
+          'success'
+        );
+        await loadAdminScheme(state.adminScheme.playId);
+        await loadBookings(elements.bookingPlay.value);
+      } catch (error) {
+        showAlert(elements.schemeAlert, `Не удалось забронировать: ${error.message}`, 'error');
+      } finally {
+        elements.schemeButton.disabled = state.adminScheme.selected.size === 0;
+      }
+    });
 
     /* ---------- старт ---------- */
 
