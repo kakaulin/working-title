@@ -1,7 +1,11 @@
 const { randomUUID } = require('node:crypto');
 const jwt = require('jsonwebtoken');
+const nodemailer = require('nodemailer');
 const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
+const { renderTemplate, escapeHtml } = require('../mail');
+
+const SITE_TIMEZONE = process.env.SITE_TIMEZONE || 'Asia/Novosibirsk';
 
 const LIST_PLAYS = `
   SELECT id, title, description, poster_url, start_time_utc, duration_minutes, hall_id
@@ -11,7 +15,41 @@ const LIST_PLAYS = `
 
 const SELECT_PLAY = `
   DECLARE $id AS Utf8;
-  SELECT id, hall_id FROM plays WHERE id = $id;
+  SELECT id, hall_id, title, start_time_utc FROM plays WHERE id = $id;
+`;
+
+const LIST_CONFIRMED_BOOKINGS = `
+  DECLARE $play_id AS Utf8;
+  SELECT b.id AS booking_id, b.email AS email, b.first_name AS first_name, b.chair_id AS chair_id
+  FROM bookings AS b
+  WHERE b.play_id = $play_id AND b.status = 'CONFIRMED';
+`;
+
+const PLAYS_IN_HALL = `
+  DECLARE $hall_id AS Utf8;
+  SELECT id FROM plays
+  WHERE hall_id = $hall_id AND start_time_utc > CurrentUtcTimestamp()
+  LIMIT 1;
+`;
+
+const DELETE_CHAIRS_BY_HALL = `
+  DECLARE $hall_id AS Utf8;
+  DELETE FROM chairs WHERE hall_id = $hall_id;
+`;
+
+const DELETE_ZONES_BY_HALL = `
+  DECLARE $hall_id AS Utf8;
+  DELETE FROM zones WHERE hall_id = $hall_id;
+`;
+
+const DELETE_ROWS_BY_HALL = `
+  DECLARE $hall_id AS Utf8;
+  DELETE FROM rows WHERE hall_id = $hall_id;
+`;
+
+const DELETE_HALL = `
+  DECLARE $id AS Utf8;
+  DELETE FROM halls WHERE id = $id;
 `;
 
 const SELECT_ACTIVE_BOOKING_FOR_PLAY = `
@@ -77,7 +115,8 @@ const LIST_BOOKINGS = `
          b.email AS email,
          b.status AS status,
          b.chair_id AS chair_id,
-         c.number AS chair_number
+         c.number AS chair_number,
+         c.label AS chair_label
   FROM bookings AS b
   LEFT JOIN chairs AS c ON b.chair_id = c.id
   WHERE b.play_id = $play_id AND b.status IN ('HELD', 'CONFIRMED')
@@ -238,6 +277,7 @@ module.exports.handler = async (event, context) => {
         GET: listHalls,
         POST: createHall,
         PUT: updateHall,
+        DELETE: deleteHall,
         'chairs:GET': listChairs,
         'chairs:PUT': saveChairs,
         'zones:GET': listZones,
@@ -322,17 +362,53 @@ async function updatePlay({ driver, event, id }) {
       }
 
       await (await session.execute({ text: UPDATE_PLAY, parameters: playParams({ ...input, id }, now) })).opFinished;
-      return { play: { id, ...input } };
+      return {
+        play: { id, ...input },
+        oldStartTime: existing.startTimeUtc,
+        titleBefore: existing.title,
+      };
     },
   });
 
   if (outcome.error) {
     return respond(outcome.error.statusCode, outcome.error);
   }
-  return respond(200, toPlayObject(outcome.play));
+
+  // Если время поменялось — предупреждаем всех, кто уже подтвердил бронь.
+  const newStart = new Date(input.start_time_utc).getTime();
+  const oldStart = outcome.oldStartTime ? new Date(outcome.oldStartTime).getTime() : null;
+  let emailed = 0;
+
+  if (oldStart !== null && oldStart !== newStart) {
+    const bookings = await loadConfirmedBookings(driver, id);
+    for (const booking of bookings) {
+      try {
+        await getTransport().sendMail({
+          from: process.env.SMTP_FROM,
+          to: booking.email,
+          subject: 'Время спектакля изменилось',
+          text: `Здравствуйте, ${booking.firstName || ''}! Время спектакля «${input.title}» изменилось. Старое время: ${formatDateTime(oldStart)}. Новое время: ${formatDateTime(newStart)}.`,
+          html: renderTemplate('play_changed', {
+            NAME: escapeHtml(booking.firstName || 'гость'),
+            PLAY_TITLE: escapeHtml(input.title),
+            OLD_TIME: escapeHtml(formatDateTime(oldStart)),
+            NEW_TIME: escapeHtml(formatDateTime(newStart)),
+          }),
+        });
+        emailed += 1;
+      } catch (error) {
+        console.error(`play_changed email failed for ${booking.bookingId}:`, error);
+      }
+    }
+  }
+
+  const response = toPlayObject(outcome.play);
+  response.notified = emailed;
+  return respond(200, response);
 }
 
-// Спектакль удаляется вместе со своими активными бронями: они отменяются в той же транзакции.
+// Спектакль удаляется вместе со своими бронями: активные отменяются в той же транзакции.
+// Подтверждённым гостям после успешного удаления уходит письмо об отмене.
 async function deletePlay({ driver, id }) {
   if (!id) {
     throw httpError(400, 'INVALID_INPUT', 'Не указан id спектакля');
@@ -348,6 +424,13 @@ async function deletePlay({ driver, id }) {
         return { error: { statusCode: 404, code: 'PLAY_NOT_FOUND', message: 'Спектакль не найден' } };
       }
 
+      const confirmed = await readRows(
+        await session.execute({
+          text: LIST_CONFIRMED_BOOKINGS,
+          parameters: { $play_id: TypedValues.utf8(id) },
+        })
+      );
+
       await (
         await session.execute({
           text: CANCEL_PLAY_BOOKINGS,
@@ -357,14 +440,34 @@ async function deletePlay({ driver, id }) {
 
       await (await session.execute({ text: DELETE_PLAY, parameters: { $id: TypedValues.utf8(id) } })).opFinished;
 
-      return { deleted: true };
+      return { deleted: true, title: existing.title, confirmed };
     },
   });
 
   if (outcome.error) {
     return respond(outcome.error.statusCode, outcome.error);
   }
-  return respond(200, { deleted: true, id, bookings_cancelled: true });
+
+  let emailed = 0;
+  for (const booking of outcome.confirmed) {
+    try {
+      await getTransport().sendMail({
+        from: process.env.SMTP_FROM,
+        to: booking.email,
+        subject: 'Спектакль отменён',
+        text: `Здравствуйте, ${booking.firstName || ''}! К сожалению, спектакль «${outcome.title}», на который вы бронировали места, отменён. Приносим свои извинения.`,
+        html: renderTemplate('play_cancelled', {
+          NAME: escapeHtml(booking.firstName || 'гость'),
+          PLAY_TITLE: escapeHtml(outcome.title || ''),
+        }),
+      });
+      emailed += 1;
+    } catch (error) {
+      console.error(`play_cancelled email failed for ${booking.bookingId}:`, error);
+    }
+  }
+
+  return respond(200, { deleted: true, id, bookings_cancelled: true, notified: emailed });
 }
 
 /* ---------------- брони ---------------- */
@@ -393,6 +496,7 @@ async function listBookings({ driver, event }) {
       status: row.status,
       chair_id: row.chairId,
       chair_number: row.chairNumber === null || row.chairNumber === undefined ? null : Number(row.chairNumber),
+      chair_label: row.chairLabel || null,
     }))
   );
 }
@@ -467,6 +571,49 @@ async function updateHall({ driver, event, id }) {
     return respond(outcome.error.statusCode, outcome.error);
   }
   return respond(200, toHallObject(outcome.hall));
+}
+
+// Зал удаляем только если на него нет будущих спектаклей; вместе с залом уходят стулья, зоны и ряды.
+async function deleteHall({ driver, id }) {
+  if (!id) {
+    throw httpError(400, 'INVALID_INPUT', 'Не указан id зала');
+  }
+
+  const outcome = await driver.queryClient.doTx({
+    fn: async (session) => {
+      const [existing] = await readRows(
+        await session.execute({ text: SELECT_HALL, parameters: { $id: TypedValues.utf8(id) } })
+      );
+      if (!existing) {
+        return { error: { statusCode: 404, code: 'HALL_NOT_FOUND', message: 'Зал не найден' } };
+      }
+
+      const [busy] = await readRows(
+        await session.execute({ text: PLAYS_IN_HALL, parameters: { $hall_id: TypedValues.utf8(id) } })
+      );
+      if (busy) {
+        return {
+          error: {
+            statusCode: 400,
+            code: 'HALL_IN_USE',
+            message: 'Нельзя удалить зал, он используется в будущих спектаклях',
+          },
+        };
+      }
+
+      for (const sql of [DELETE_CHAIRS_BY_HALL, DELETE_ZONES_BY_HALL, DELETE_ROWS_BY_HALL, DELETE_HALL]) {
+        const parameters = sql === DELETE_HALL ? { $id: TypedValues.utf8(id) } : { $hall_id: TypedValues.utf8(id) };
+        await (await session.execute({ text: sql, parameters })).opFinished;
+      }
+
+      return { deleted: true };
+    },
+  });
+
+  if (outcome.error) {
+    return respond(outcome.error.statusCode, outcome.error);
+  }
+  return respond(200, { deleted: true, id });
 }
 
 async function listChairs({ driver, id }) {
@@ -981,6 +1128,44 @@ function authorize(event) {
   } catch (error) {
     throw httpError(401, 'INVALID_TOKEN', 'Токен недействителен или истёк');
   }
+}
+
+async function loadConfirmedBookings(driver, playId) {
+  return driver.queryClient.do({
+    fn: async (session) =>
+      readRows(
+        await session.execute({
+          text: LIST_CONFIRMED_BOOKINGS,
+          parameters: { $play_id: TypedValues.utf8(playId) },
+        })
+      ),
+  });
+}
+
+let transport;
+
+function getTransport() {
+  if (!transport) {
+    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
+    if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) {
+      throw new Error('SMTP_HOST, SMTP_USER, SMTP_PASS и SMTP_FROM должны быть заданы');
+    }
+    transport = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: Number(SMTP_PORT || 465),
+      secure: true,
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
+    });
+  }
+  return transport;
+}
+
+function formatDateTime(value) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: SITE_TIMEZONE,
+  }).format(new Date(value));
 }
 
 async function readRows(result) {

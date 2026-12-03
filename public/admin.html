@@ -200,6 +200,17 @@
   <div id="context-menu" class="context-menu" hidden>
     <button type="button" data-action="delete">Удалить</button>
     <button type="button" data-action="select">Выбрать несколько</button>
+    <button type="button" data-action="rename">Переименовать зону</button>
+  </div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="modal-text">
+      <p id="modal-text"></p>
+      <div class="modal__actions">
+        <button id="modal-cancel" class="btn-secondary" type="button">Отмена</button>
+        <button id="modal-confirm" class="btn-primary" type="button">Удалить</button>
+      </div>
+    </div>
   </div>
 
   <footer class="site-footer">Театр «Рабочее название»</footer>
@@ -253,6 +264,10 @@
       deleteSelected: el('delete-selected'),
       cancelSelection: el('cancel-selection'),
       contextMenu: el('context-menu'),
+      modal: el('modal'),
+      modalText: el('modal-text'),
+      modalCancel: el('modal-cancel'),
+      modalConfirm: el('modal-confirm'),
     };
 
     const HINTS = {
@@ -332,6 +347,33 @@
         showAlert(elements.loginAlert, message, 'error');
       }
     }
+
+    // Модальное подтверждение вместо window.confirm.
+    let modalResolve = null;
+
+    function askConfirm(message) {
+      elements.modalText.textContent = message;
+      elements.modal.hidden = false;
+      return new Promise((resolve) => {
+        modalResolve = resolve;
+      });
+    }
+
+    function closeModal(result) {
+      elements.modal.hidden = true;
+      if (modalResolve) {
+        modalResolve(result);
+        modalResolve = null;
+      }
+    }
+
+    elements.modalConfirm.addEventListener('click', () => closeModal(true));
+    elements.modalCancel.addEventListener('click', () => closeModal(false));
+    elements.modal.addEventListener('click', (event) => {
+      if (event.target === elements.modal) {
+        closeModal(false);
+      }
+    });
 
     function formatDate(iso) {
       return new Date(iso).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
@@ -432,13 +474,18 @@
     }
 
     async function deletePlay(play) {
-      if (!confirm(`Удалить спектакль «${play.title}»? Активные брони будут отменены.`)) {
+      if (
+        !(await askConfirm(
+          `Вы точно хотите удалить спектакль «${play.title}»? Активные брони будут отменены, а подтвердившим гостям уйдёт письмо.`
+        ))
+      ) {
         return;
       }
 
       try {
-        await request('DELETE', `/admin/plays/${encodeURIComponent(play.id)}`);
-        showAlert(elements.playsAlert, 'Спектакль удалён, активные брони отменены', 'success');
+        const result = await request('DELETE', `/admin/plays/${encodeURIComponent(play.id)}`);
+        const notified = result && result.notified ? `, писем отправлено: ${result.notified}` : '';
+        showAlert(elements.playsAlert, `Спектакль удалён${notified}`, 'success');
         await loadPlays();
       } catch (error) {
         showAlert(elements.playsAlert, `Не удалось удалить: ${error.message}`, 'error');
@@ -531,7 +578,7 @@
           booking.first_name || '—',
           booking.last_name || '—',
           booking.email || '—',
-          booking.chair_number === null ? '—' : `№${booking.chair_number}`,
+          booking.chair_label || (booking.chair_number === null ? '—' : `№${booking.chair_number}`),
           booking.status,
         ]) {
           const cell = document.createElement('td');
@@ -545,7 +592,7 @@
         cancel.className = 'btn-secondary';
         cancel.textContent = 'Отменить';
         cancel.addEventListener('click', async () => {
-          if (!confirm('Отменить бронь?')) return;
+          if (!(await askConfirm('Отменить эту бронь?'))) return;
           try {
             await request('DELETE', `/admin/bookings/${encodeURIComponent(booking.booking_id)}`);
             await loadBookings(elements.bookingPlay.value);
@@ -605,9 +652,37 @@
         edit.className = 'btn-secondary';
         edit.textContent = 'Редактировать';
         edit.addEventListener('click', () => openHallEditor(hall));
-        actions.append(edit);
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn-secondary';
+        remove.textContent = 'Удалить';
+        remove.addEventListener('click', () => deleteHall(hall));
+
+        actions.append(edit, remove);
         row.append(actions);
         elements.hallsBody.append(row);
+      }
+    }
+
+    async function deleteHall(hall) {
+      if (!(await askConfirm(`Вы уверены, что хотите удалить зал «${hall.name}»?`))) {
+        return;
+      }
+
+      try {
+        await request('DELETE', `/admin/halls/${encodeURIComponent(hall.id)}`);
+        if (state.editor.hallId === hall.id) {
+          elements.editor.hidden = true;
+          state.editor.hallId = null;
+        }
+        await loadHalls();
+        showAlert(elements.hallAlert, 'Зал удалён', 'success');
+      } catch (error) {
+        showAlert(elements.hallAlert, error.message, 'error');
+        if (error.code === 'HALL_IN_USE') {
+          elements.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       }
     }
 
@@ -781,7 +856,16 @@
         });
         rect.addEventListener('click', (event) => {
           event.stopPropagation();
-          handleZoneClick(zone, event);
+          handleZoneClick(zone);
+        });
+        rect.addEventListener('contextmenu', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          showContextMenu(event.clientX, event.clientY, {
+            type: 'zone',
+            key: `zone:${zone.id}`,
+            item: zone,
+          });
         });
         svg.append(rect);
 
@@ -795,8 +879,19 @@
         label.addEventListener('pointerdown', (event) => event.stopPropagation());
         label.addEventListener('click', (event) => {
           event.stopPropagation();
-          handleZoneClick(zone, event);
+          handleZoneClick(zone);
         });
+        label.addEventListener('contextmenu', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          showContextMenu(event.clientX, event.clientY, {
+            type: 'zone',
+            key: `zone:${zone.id}`,
+            item: zone,
+          });
+        });
+        // Подпись зоны должна принимать клики/ПКМ, поэтому pointer-events включаем точечно.
+        label.style.pointerEvents = 'auto';
         svg.append(label);
       }
 
@@ -1023,19 +1118,10 @@
       renderEditor();
     }
 
-    // Клик по зоне: в режиме выделения — выделить, с инструментом «Зона» — переименовать.
-    function handleZoneClick(zone, event) {
-      if (event && event.detail > 1) {
-        return; // второй клик двойного клика не должен открывать второй prompt
-      }
-
+    // Клик по зоне: только выделение в режиме выбора. Переименование — через ПКМ.
+    function handleZoneClick(zone) {
       if (state.editor.selectMode) {
         toggleSelection({ type: 'zone', key: `zone:${zone.id}`, item: zone });
-        return;
-      }
-
-      if (state.editor.tool === 'zone') {
-        renameZone(zone);
       }
     }
 
@@ -1150,6 +1236,8 @@
       elements.contextMenu.hidden = false;
       elements.contextMenu.style.left = `${clientX}px`;
       elements.contextMenu.style.top = `${clientY}px`;
+      // «Переименовать зону» показываем только для зон.
+      elements.contextMenu.querySelector('[data-action="rename"]').hidden = object.type !== 'zone';
     }
 
     elements.canvas.addEventListener('contextmenu', (event) => {
@@ -1180,6 +1268,13 @@
           return;
         }
         deleteObject(object);
+        return;
+      }
+
+      if (action === 'rename') {
+        if (object.type === 'zone') {
+          renameZone(object.item);
+        }
         return;
       }
 

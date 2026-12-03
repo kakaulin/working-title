@@ -908,6 +908,43 @@ a {
   color: var(--destructive);
 }
 
+/* Модальное подтверждение */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 0.6);
+}
+
+.modal[hidden] {
+  display: none;
+}
+
+.modal__card {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 48px rgb(0 0 0 / 0.6);
+}
+
+.modal__card p {
+  margin: 0 0 20px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.modal__actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
 .hall__map--editor svg {
   touch-action: none;
 }

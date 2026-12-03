@@ -327,6 +327,25 @@ paths:
         function_id: "d4edprk0og4jb91gujpf"
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
+    delete:
+      operationId: adminDeleteHall
+      summary: Удалить зал (если нет будущих спектаклей)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Зал удалён вместе со стульями, зонами и рядами
+        "400":
+          description: HALL_IN_USE — зал используется в будущих спектаклях
+        "401":
+          description: Нет или истёк токен
+        "404":
+          description: Зал не найден
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
 
   /admin/halls/{id}/chairs:
     parameters:
