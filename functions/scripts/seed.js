@@ -6,17 +6,38 @@ const { getDriver } = require('../db');
 const HALL = {
   id: 'hall-1',
   name: 'Основной зал',
-  background_image_url: '/images/halls/bg1.png',
-  chair_size: 40,
+  grid_cols: 30,
+  grid_rows: 20,
 };
 
-// 10 мест: 2 ряда по 5, координаты в пределах 1500x1000.
+// 10 мест: 2 ряда по 5, индексы ячеек сетки.
 const CHAIRS = Array.from({ length: 10 }, (_, index) => ({
   id: `chair-${index + 1}`,
   number: index + 1,
-  x: 100 + (index % 5) * 120,
-  y: 150 + Math.floor(index / 5) * 140,
+  grid_x: 10 + (index % 5),
+  grid_y: 8 + Math.floor(index / 5) * 2,
 }));
+
+const ZONES = [
+  {
+    id: 'zone-stage',
+    label: 'Сцена',
+    color: '#f5f5dc',
+    grid_x: 8,
+    grid_y: 2,
+    width: 14,
+    height: 4,
+  },
+  {
+    id: 'zone-entrance',
+    label: 'Вход',
+    color: '#e4e4e7',
+    grid_x: 1,
+    grid_y: 16,
+    width: 4,
+    height: 2,
+  },
+];
 
 const PLAY = {
   id: 'play-1',
@@ -41,33 +62,52 @@ async function main() {
 
   try {
     await run(
-      `UPSERT INTO halls (id, name, background_image_url, chair_size, created_at, updated_at)
-       VALUES ($id, $name, $background, $size, $now, $now);`,
+      `UPSERT INTO halls (id, name, grid_cols, grid_rows, created_at, updated_at)
+       VALUES ($id, $name, $cols, $rows, $now, $now);`,
       {
         $id: TypedValues.utf8(HALL.id),
         $name: TypedValues.utf8(HALL.name),
-        $background: TypedValues.utf8(HALL.background_image_url),
-        $size: TypedValues.int32(HALL.chair_size),
+        $cols: TypedValues.int32(HALL.grid_cols),
+        $rows: TypedValues.int32(HALL.grid_rows),
         $now: TypedValues.timestamp(now),
       }
     );
-    console.log(`hall ${HALL.id}: ok`);
+    console.log(`hall ${HALL.id}: ok (${HALL.grid_cols}x${HALL.grid_rows})`);
 
     for (const chair of CHAIRS) {
       await run(
-        `UPSERT INTO chairs (id, hall_id, number, x, y, is_deleted, created_at, updated_at)
-         VALUES ($id, $hall, $number, $x, $y, false, $now, $now);`,
+        `UPSERT INTO chairs (id, hall_id, number, grid_x, grid_y, is_deleted, created_at, updated_at)
+         VALUES ($id, $hall, $number, $grid_x, $grid_y, false, $now, $now);`,
         {
           $id: TypedValues.utf8(chair.id),
           $hall: TypedValues.utf8(HALL.id),
           $number: TypedValues.int32(chair.number),
-          $x: TypedValues.int32(chair.x),
-          $y: TypedValues.int32(chair.y),
+          $grid_x: TypedValues.int32(chair.grid_x),
+          $grid_y: TypedValues.int32(chair.grid_y),
           $now: TypedValues.timestamp(now),
         }
       );
     }
     console.log(`chairs: ${CHAIRS.length} ok`);
+
+    for (const zone of ZONES) {
+      await run(
+        `UPSERT INTO zones (id, hall_id, label, color, grid_x, grid_y, width, height, created_at, updated_at)
+         VALUES ($id, $hall, $label, $color, $grid_x, $grid_y, $width, $height, $now, $now);`,
+        {
+          $id: TypedValues.utf8(zone.id),
+          $hall: TypedValues.utf8(HALL.id),
+          $label: TypedValues.utf8(zone.label),
+          $color: TypedValues.utf8(zone.color),
+          $grid_x: TypedValues.int32(zone.grid_x),
+          $grid_y: TypedValues.int32(zone.grid_y),
+          $width: TypedValues.int32(zone.width),
+          $height: TypedValues.int32(zone.height),
+          $now: TypedValues.timestamp(now),
+        }
+      );
+    }
+    console.log(`zones: ${ZONES.length} ok`);
 
     await run(
       `UPSERT INTO plays (id, title, description, poster_url, start_time_utc, duration_minutes, hall_id, created_at, updated_at)

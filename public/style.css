@@ -305,6 +305,23 @@ a {
   height: auto;
 }
 
+.hall-background {
+  fill: var(--card);
+}
+
+.hall-zone {
+  opacity: 0.85;
+}
+
+.hall-zone__label {
+  fill: #3f3f46;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
 .seat {
   stroke-width: 2;
   transition: fill 0.12s ease;
@@ -599,6 +616,75 @@ a {
 
 .hall__map--editor rect.seat--picked {
   cursor: grabbing;
+}
+
+/* Сеточный редактор */
+.grid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.grid-toolbar .counter {
+  margin-left: auto;
+}
+
+.tool {
+  height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tool:hover {
+  border-color: var(--ring);
+  color: var(--primary);
+}
+
+.tool.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.grid-background {
+  fill: var(--card);
+}
+
+.grid-line {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.grid-zone {
+  opacity: 0.85;
+}
+
+.grid-zone--preview {
+  fill: var(--primary);
+  opacity: 0.25;
+  stroke: var(--primary);
+  stroke-dasharray: 4 3;
+}
+
+.grid-zone__label {
+  fill: #3f3f46;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hall__map--editor svg {
+  touch-action: none;
 }
 
 input[type="range"] {

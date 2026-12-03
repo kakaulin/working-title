@@ -17,14 +17,21 @@ const SELECT_PLAY = `
 
 const SELECT_HALL = `
   DECLARE $hall_id AS Utf8;
-  SELECT id, name, background_image_url, chair_size FROM halls WHERE id = $hall_id;
+  SELECT id, name, grid_cols, grid_rows FROM halls WHERE id = $hall_id;
 `;
 
 const SELECT_CHAIRS = `
   DECLARE $hall_id AS Utf8;
-  SELECT id, number, x, y FROM chairs
+  SELECT id, number, grid_x, grid_y FROM chairs
   WHERE hall_id = $hall_id AND is_deleted = false
   ORDER BY number;
+`;
+
+const SELECT_ZONES = `
+  DECLARE $hall_id AS Utf8;
+  SELECT id, label, color, grid_x, grid_y, width, height FROM zones
+  WHERE hall_id = $hall_id
+  ORDER BY grid_y, grid_x;
 `;
 
 const SELECT_ACTIVE_BOOKINGS = `
@@ -69,11 +76,14 @@ module.exports.handler = async (event, context) => {
         const chairs = await readRows(
           await session.execute({ text: SELECT_CHAIRS, parameters: { $hall_id: TypedValues.utf8(play.hallId) } })
         );
+        const zones = await readRows(
+          await session.execute({ text: SELECT_ZONES, parameters: { $hall_id: TypedValues.utf8(play.hallId) } })
+        );
         const bookings = await readRows(
           await session.execute({ text: SELECT_ACTIVE_BOOKINGS, parameters: { $play_id: TypedValues.utf8(playId) } })
         );
 
-        return { play, hall, chairs, bookings };
+        return { play, hall, chairs, zones, bookings };
       },
     });
 
@@ -84,7 +94,21 @@ module.exports.handler = async (event, context) => {
     return respond(200, {
       play: toPlay(details.play),
       hall: details.hall ? toHall(details.hall) : null,
-      chairs: details.chairs.map((chair) => ({ id: chair.id, number: chair.number, x: chair.x, y: chair.y })),
+      chairs: details.chairs.map((chair) => ({
+        id: chair.id,
+        number: chair.number,
+        grid_x: Number(chair.gridX),
+        grid_y: Number(chair.gridY),
+      })),
+      zones: details.zones.map((zone) => ({
+        id: zone.id,
+        label: zone.label,
+        color: zone.color,
+        grid_x: Number(zone.gridX),
+        grid_y: Number(zone.gridY),
+        width: Number(zone.width),
+        height: Number(zone.height),
+      })),
       // Без персональных данных: фронтенду нужны только занятые места.
       bookings: details.bookings.map((booking) => ({ chair_id: booking.chairId, status: booking.status })),
     });
@@ -120,8 +144,8 @@ function toHall(row) {
   return {
     id: row.id,
     name: row.name,
-    background_image_url: row.backgroundImageUrl,
-    chair_size: row.chairSize,
+    grid_cols: Number(row.gridCols),
+    grid_rows: Number(row.gridRows),
   };
 }
 

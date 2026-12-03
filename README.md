@@ -23,7 +23,10 @@
 
 - спектакли: `GET|POST /admin/plays`, `PUT|DELETE /admin/plays/{id}` (удаление каскадно отменяет брони);
 - брони: `GET /admin/bookings?play_id=`, `DELETE /admin/bookings/{id}`;
-- залы и стулья: `GET|POST /admin/halls`, `PUT /admin/halls/{id}`, `GET|PUT /admin/halls/{id}/chairs` (массовое сохранение, soft delete, защита от удаления занятого стула).
+- залы и стулья: `GET|POST /admin/halls`, `PUT /admin/halls/{id}`, `GET|PUT /admin/halls/{id}/chairs` (массовое сохранение, soft delete, защита от удаления занятого стула);
+- зоны зала: `GET|PUT /admin/halls/{id}/zones` (массовое сохранение, отсутствующие удаляются).
+
+Зал описывается сеткой `grid_cols × grid_rows` (по умолчанию 30×20). Стул занимает одну ячейку (`grid_x`, `grid_y`), зона — прямоугольник (`grid_x`, `grid_y`, `width`, `height`, `label`, `color`). Фоновых картинок нет: публичная схема рисуется из сетки.
 
 ## Структура
 
@@ -43,6 +46,7 @@ functions/              Cloud Functions, общий package.json
   hold/ plays/ book/ confirm/ cancel/ cleanup/ reminder/ admin-auth/ admin-api/
   scripts/
     create-tables.js    создание таблиц и индексов
+    migrate-grid.js     разовая миграция на сеточную модель (grid_*, таблица zones)
     seed.js             тестовые данные
 .github/workflows/      деплой public/ на GitHub Pages
 ```
@@ -58,7 +62,7 @@ npm install
 $env:YDB_ENDPOINT = "grpcs://ydb.serverless.yandexcloud.net:2135"
 $env:YDB_DATABASE = "/ru-central1/<cloud-id>/<database-id>"
 $env:YDB_ACCESS_TOKEN_CREDENTIALS = (yc iam create-token)   # локально
-node scripts/create-tables.js
+node scripts/create-tables.js   # или scripts/migrate-grid.js для старой схемы
 node scripts/seed.js
 ```
 

@@ -380,6 +380,58 @@ paths:
         tag: "$latest"
         service_account_id: "ajeonlnadbp2t90etr38"
 
+  /admin/halls/{id}/zones:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: adminListZones
+      summary: Зоны зала
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Зоны
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Zone"
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+    put:
+      operationId: adminSaveZones
+      summary: Массовое сохранение зон
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZonesBody"
+      responses:
+        "200":
+          description: Зоны сохранены
+        "400":
+          description: Неверные данные
+        "401":
+          description: Нет или истёк токен
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: "d4edprk0og4jb91gujpf"
+        tag: "$latest"
+        service_account_id: "ajeonlnadbp2t90etr38"
+
   /book:
     post:
       operationId: book
@@ -538,20 +590,9 @@ components:
           type: string
         name:
           type: string
-        background_image_url:
-          type: string
-        chair_size:
+        grid_cols:
           type: integer
-    Chair:
-      type: object
-      properties:
-        id:
-          type: string
-        number:
-          type: integer
-        x:
-          type: integer
-        y:
+        grid_rows:
           type: integer
     Booking:
       type: object
@@ -572,6 +613,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Chair"
+        zones:
+          type: array
+          items:
+            $ref: "#/components/schemas/Zone"
         bookings:
           type: array
           items:
@@ -713,19 +758,19 @@ components:
           type: string
         name:
           type: string
-        background_image_url:
-          type: string
-        chair_size:
+        grid_cols:
+          type: integer
+        grid_rows:
           type: integer
     HallInput:
       type: object
-      required: [name, chair_size]
+      required: [name]
       properties:
         name:
           type: string
-        background_image_url:
-          type: string
-        chair_size:
+        grid_cols:
+          type: integer
+        grid_rows:
           type: integer
     Chair:
       type: object
@@ -734,21 +779,21 @@ components:
           type: string
         number:
           type: integer
-        x:
+        grid_x:
           type: integer
-        y:
+        grid_y:
           type: integer
     ChairInput:
       type: object
-      required: [x, y]
+      required: [grid_x, grid_y]
       properties:
         id:
           type: string
         number:
           type: integer
-        x:
+        grid_x:
           type: integer
-        y:
+        grid_y:
           type: integer
     ChairsBody:
       type: object
@@ -758,3 +803,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ChairInput"
+    Zone:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        color:
+          type: string
+        grid_x:
+          type: integer
+        grid_y:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+    ZoneInput:
+      type: object
+      required: [label, grid_x, grid_y, width, height]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        color:
+          type: string
+        grid_x:
+          type: integer
+        grid_y:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+    ZonesBody:
+      type: object
+      required: [zones]
+      properties:
+        zones:
+          type: array
+          items:
+            $ref: "#/components/schemas/ZoneInput"

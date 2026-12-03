@@ -146,7 +146,7 @@
               <tr>
                 <th>Название</th>
                 <th>ID</th>
-                <th>Мест</th>
+                <th>Сетка</th>
                 <th></th>
               </tr>
             </thead>
@@ -163,23 +163,29 @@
               <input id="hall-name" type="text">
             </div>
             <div class="field">
-              <label for="hall-bg">Фоновая картинка (URL)</label>
-              <input id="hall-bg" type="text" placeholder="/images/halls/bg1.png">
+              <label for="hall-cols">Колонок в сетке</label>
+              <input id="hall-cols" type="number" min="1" max="100" step="1" value="30">
             </div>
             <div class="field">
-              <label for="hall-size">Размер стула: <span id="hall-size-value">40</span> px</label>
-              <input id="hall-size" type="range" min="10" max="120" step="1" value="40">
+              <label for="hall-rows">Рядов в сетке</label>
+              <input id="hall-rows" type="number" min="1" max="100" step="1" value="20">
             </div>
           </div>
 
-          <div id="hall-canvas" class="hall__map hall__map--editor" role="group" aria-label="Редактор схемы зала"></div>
+          <div class="grid-toolbar" role="toolbar" aria-label="Инструменты редактора">
+            <button class="tool is-active" type="button" data-tool="chair">Стул</button>
+            <button class="tool" type="button" data-tool="zone">Зона</button>
+            <button class="tool" type="button" data-tool="eraser">Ластик</button>
+            <span class="counter">Стульев: <strong id="chair-count">0</strong> · Зон: <strong id="zone-count">0</strong></span>
+          </div>
+
+          <p class="counter" id="tool-hint">Клик по клетке ставит стул.</p>
+
+          <div id="hall-canvas" class="hall__map hall__map--editor" role="group" aria-label="Сетка зала"></div>
 
           <div class="booking__summary">
-            <span class="counter">Клик по пустому месту — добавить стул, перетаскивание — сдвинуть, Delete — удалить выделенный</span>
-            <span>
-              <button id="delete-seat" class="btn-secondary" type="button">Удалить стул</button>
-              <button id="save-hall" class="btn-primary" type="button">Сохранить</button>
-            </span>
+            <span class="counter">Кликните и потяните, чтобы нарисовать зону; ластик удаляет стул или зону.</span>
+            <button id="save-hall" class="btn-primary" type="button">Сохранить</button>
           </div>
 
           <p id="hall-alert" class="alert" role="status" aria-live="polite" hidden></p>
@@ -195,8 +201,8 @@
     const API_BASE = window.API_BASE_URL;
     const TOKEN_KEY = 'wt-admin-token';
     const SVG_NS = 'http://www.w3.org/2000/svg';
-    const VIEW_W = 1500;
-    const VIEW_H = 1000;
+    const CELL = 34;
+    const DEFAULT_ZONE_COLOR = '#f5f5dc';
 
     const el = (id) => document.getElementById(id);
 
@@ -224,22 +230,36 @@
       editor: el('hall-editor'),
       editorTitle: el('editor-title'),
       hallName: el('hall-name'),
-      hallBg: el('hall-bg'),
-      hallSize: el('hall-size'),
-      hallSizeValue: el('hall-size-value'),
+      hallCols: el('hall-cols'),
+      hallRows: el('hall-rows'),
       canvas: el('hall-canvas'),
-      deleteSeat: el('delete-seat'),
       saveHall: el('save-hall'),
       hallAlert: el('hall-alert'),
+      chairCount: el('chair-count'),
+      zoneCount: el('zone-count'),
+      toolHint: el('tool-hint'),
+      tools: document.querySelectorAll('.tool'),
+    };
+
+    const HINTS = {
+      chair: 'Клик по клетке ставит стул.',
+      zone: 'Зажмите и потяните по клеткам, чтобы нарисовать зону.',
+      eraser: 'Клик по клетке удаляет стул или зону.',
     };
 
     const state = {
       token: localStorage.getItem(TOKEN_KEY),
       plays: [],
       editingPlayId: null,
-      editor: { hallId: null, chairs: [], selectedId: null, size: 40, background: '' },
-      dragging: null,
-      suppressClick: false,
+      editor: {
+        hallId: null,
+        cols: 30,
+        rows: 20,
+        chairs: [],
+        zones: [],
+        tool: 'chair',
+        drag: null,
+      },
     };
 
     /* ---------- инфраструктура ---------- */
@@ -277,7 +297,9 @@
         throw new Error('unauthorized');
       }
       if (!response.ok) {
-        throw new Error(data.message || `HTTP ${response.status}`);
+        const error = new Error(data.message || `HTTP ${response.status}`);
+        error.code = data.code;
+        throw error;
       }
       return data;
     }
@@ -334,9 +356,7 @@
 
       for (const play of state.plays) {
         const row = document.createElement('tr');
-
-        const cells = [play.title, formatDate(play.start_time_utc), String(play.duration_minutes), play.hall_id];
-        for (const value of cells) {
+        for (const value of [play.title, formatDate(play.start_time_utc), String(play.duration_minutes), play.hall_id]) {
           const cell = document.createElement('td');
           cell.textContent = value;
           row.append(cell);
@@ -445,7 +465,7 @@
 
     async function loadBookingPlays() {
       try {
-        const plays = await (state.plays.length ? Promise.resolve(state.plays) : loadPlays());
+        const plays = state.plays.length ? state.plays : await loadPlays();
         const current = elements.bookingPlay.value;
 
         elements.bookingPlay.replaceChildren();
@@ -484,14 +504,13 @@
 
       for (const booking of bookings) {
         const row = document.createElement('tr');
-        const values = [
+        for (const value of [
           booking.first_name || '—',
           booking.last_name || '—',
           booking.email || '—',
           booking.chair_number === null ? '—' : `№${booking.chair_number}`,
           booking.status,
-        ];
-        for (const value of values) {
+        ]) {
           const cell = document.createElement('td');
           cell.textContent = value;
           row.append(cell);
@@ -551,7 +570,7 @@
 
       for (const hall of state.halls) {
         const row = document.createElement('tr');
-        for (const value of [hall.name, hall.id, String(hall.chair_size)]) {
+        for (const value of [hall.name, hall.id, `${hall.grid_cols} × ${hall.grid_rows}`]) {
           const cell = document.createElement('td');
           cell.textContent = value;
           row.append(cell);
@@ -584,29 +603,35 @@
 
       state.editor = {
         hallId: hall ? hall.id : null,
+        cols: hall ? hall.grid_cols : 30,
+        rows: hall ? hall.grid_rows : 20,
         chairs: [],
-        selectedId: null,
-        size: hall ? hall.chair_size : 40,
-        background: hall ? hall.background_image_url : '',
+        zones: [],
+        tool: 'chair',
+        drag: null,
       };
 
       elements.editorTitle.textContent = hall ? `Зал: ${hall.name}` : 'Новый зал';
       elements.hallName.value = hall ? hall.name : '';
-      elements.hallBg.value = hall ? hall.background_image_url : '';
-      elements.hallSize.value = String(state.editor.size);
-      elements.hallSizeValue.textContent = String(state.editor.size);
+      elements.hallCols.value = String(state.editor.cols);
+      elements.hallRows.value = String(state.editor.rows);
+      setTool('chair');
 
       if (hall) {
         try {
-          const chairs = await request('GET', `/admin/halls/${encodeURIComponent(hall.id)}/chairs`);
+          const [chairs, zones] = await Promise.all([
+            request('GET', `/admin/halls/${encodeURIComponent(hall.id)}/chairs`),
+            request('GET', `/admin/halls/${encodeURIComponent(hall.id)}/zones`),
+          ]);
           state.editor.chairs = chairs.map((chair) => ({
             id: chair.id,
             number: Number(chair.number),
-            x: Number(chair.x),
-            y: Number(chair.y),
+            grid_x: Number(chair.grid_x),
+            grid_y: Number(chair.grid_y),
           }));
+          state.editor.zones = zones.map((zone) => ({ ...zone }));
         } catch (error) {
-          showAlert(elements.hallAlert, `Не удалось загрузить стулья: ${error.message}`, 'error');
+          showAlert(elements.hallAlert, `Не удалось загрузить схему зала: ${error.message}`, 'error');
         }
       }
 
@@ -614,157 +639,255 @@
       elements.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    /* ---------- SVG-редактор ---------- */
+    elements.createHall.addEventListener('click', () => openHallEditor(null));
+
+    elements.hallCols.addEventListener('change', () => {
+      state.editor.cols = clamp(Number(elements.hallCols.value) || 30, 1, 100);
+      elements.hallCols.value = String(state.editor.cols);
+      renderEditor();
+    });
+
+    elements.hallRows.addEventListener('change', () => {
+      state.editor.rows = clamp(Number(elements.hallRows.value) || 20, 1, 100);
+      elements.hallRows.value = String(state.editor.rows);
+      renderEditor();
+    });
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    /* ---------- сеточный редактор ---------- */
+
+    function setTool(tool) {
+      state.editor.tool = tool;
+      elements.tools.forEach((button) => button.classList.toggle('is-active', button.dataset.tool === tool));
+      elements.toolHint.textContent = HINTS[tool];
+    }
+
+    elements.tools.forEach((button) => button.addEventListener('click', () => setTool(button.dataset.tool)));
 
     function renderEditor() {
-      const svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('viewBox', `0 0 ${VIEW_W} ${VIEW_H}`);
-      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-      svg.setAttribute('id', 'hall-svg');
+      const { cols, rows, chairs, zones, drag } = state.editor;
+      const width = cols * CELL;
+      const height = rows * CELL;
 
-      if (state.editor.background) {
-        const image = document.createElementNS(SVG_NS, 'image');
-        image.setAttribute('href', state.editor.background);
-        image.setAttribute('x', '0');
-        image.setAttribute('y', '0');
-        image.setAttribute('width', String(VIEW_W));
-        image.setAttribute('height', String(VIEW_H));
-        image.setAttribute('preserveAspectRatio', 'none');
-        image.setAttribute('opacity', '0.35');
-        image.setAttribute('data-background', 'true');
-        svg.append(image);
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('id', 'hall-svg');
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
+      const background = document.createElementNS(SVG_NS, 'rect');
+      background.setAttribute('x', '0');
+      background.setAttribute('y', '0');
+      background.setAttribute('width', String(width));
+      background.setAttribute('height', String(height));
+      background.setAttribute('class', 'grid-background');
+      svg.append(background);
+
+      // Сетка
+      for (let col = 1; col < cols; col += 1) {
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', String(col * CELL));
+        line.setAttribute('y1', '0');
+        line.setAttribute('x2', String(col * CELL));
+        line.setAttribute('y2', String(height));
+        line.setAttribute('class', 'grid-line');
+        svg.append(line);
+      }
+      for (let row = 1; row < rows; row += 1) {
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', '0');
+        line.setAttribute('y1', String(row * CELL));
+        line.setAttribute('x2', String(width));
+        line.setAttribute('y2', String(row * CELL));
+        line.setAttribute('class', 'grid-line');
+        svg.append(line);
       }
 
-      const size = state.editor.size;
-      for (const chair of state.editor.chairs) {
+      // Зоны под стульями
+      for (const zone of zones) {
         const rect = document.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(chair.x - size / 2));
-        rect.setAttribute('y', String(chair.y - size / 2));
-        rect.setAttribute('width', String(size));
-        rect.setAttribute('height', String(size));
-        rect.setAttribute('rx', String(Math.max(4, size * 0.15)));
-        rect.setAttribute('class', chair.id === state.editor.selectedId ? 'seat seat--picked' : 'seat seat--free');
-        rect.setAttribute('data-chair-id', chair.id);
+        rect.setAttribute('x', String(zone.grid_x * CELL));
+        rect.setAttribute('y', String(zone.grid_y * CELL));
+        rect.setAttribute('width', String(zone.width * CELL));
+        rect.setAttribute('height', String(zone.height * CELL));
+        rect.setAttribute('fill', zone.color);
+        rect.setAttribute('class', 'grid-zone');
+        svg.append(rect);
 
         const label = document.createElementNS(SVG_NS, 'text');
-        label.setAttribute('class', 'seat__number');
-        label.setAttribute('x', String(chair.x));
-        label.setAttribute('y', String(chair.y));
+        label.setAttribute('x', String(zone.grid_x * CELL + (zone.width * CELL) / 2));
+        label.setAttribute('y', String(zone.grid_y * CELL + (zone.height * CELL) / 2));
         label.setAttribute('text-anchor', 'middle');
-        label.textContent = String(chair.number);
+        label.setAttribute('class', 'grid-zone__label');
+        label.textContent = zone.label;
+        svg.append(label);
+      }
 
-        svg.append(rect, label);
+      // Стулья
+      for (const chair of chairs) {
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(chair.grid_x * CELL + 3));
+        rect.setAttribute('y', String(chair.grid_y * CELL + 3));
+        rect.setAttribute('width', String(CELL - 6));
+        rect.setAttribute('height', String(CELL - 6));
+        rect.setAttribute('rx', '5');
+        rect.setAttribute('class', 'seat seat--free');
+        svg.append(rect);
+
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('x', String(chair.grid_x * CELL + CELL / 2));
+        label.setAttribute('y', String(chair.grid_y * CELL + CELL / 2));
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('class', 'seat__number');
+        label.textContent = String(chair.number);
+        svg.append(label);
+      }
+
+      // Предпросмотр зоны при протягивании
+      if (drag) {
+        const x = Math.min(drag.startX, drag.endX) * CELL;
+        const y = Math.min(drag.startY, drag.endY) * CELL;
+        const preview = document.createElementNS(SVG_NS, 'rect');
+        preview.setAttribute('x', String(x));
+        preview.setAttribute('y', String(y));
+        preview.setAttribute('width', String((Math.abs(drag.endX - drag.startX) + 1) * CELL));
+        preview.setAttribute('height', String((Math.abs(drag.endY - drag.startY) + 1) * CELL));
+        preview.setAttribute('class', 'grid-zone grid-zone--preview');
+        svg.append(preview);
       }
 
       elements.canvas.replaceChildren(svg);
+      elements.chairCount.textContent = String(chairs.length);
+      elements.zoneCount.textContent = String(zones.length);
     }
 
-    function svgPoint(event) {
+    function cellFromEvent(event) {
       const svg = el('hall-svg');
       const bounds = svg.getBoundingClientRect();
-      const x = ((event.clientX - bounds.left) / bounds.width) * VIEW_W;
-      const y = ((event.clientY - bounds.top) / bounds.height) * VIEW_H;
+      const x = Math.floor(((event.clientX - bounds.left) / bounds.width) * state.editor.cols);
+      const y = Math.floor(((event.clientY - bounds.top) / bounds.height) * state.editor.rows);
       return {
-        x: Math.round(Math.min(VIEW_W, Math.max(0, x))),
-        y: Math.round(Math.min(VIEW_H, Math.max(0, y))),
+        x: clamp(x, 0, state.editor.cols - 1),
+        y: clamp(y, 0, state.editor.rows - 1),
       };
+    }
+
+    function chairAt(x, y) {
+      return state.editor.chairs.find((chair) => chair.grid_x === x && chair.grid_y === y);
+    }
+
+    function zoneAt(x, y) {
+      return [...state.editor.zones]
+        .reverse()
+        .find(
+          (zone) =>
+            x >= zone.grid_x &&
+            x < zone.grid_x + zone.width &&
+            y >= zone.grid_y &&
+            y < zone.grid_y + zone.height
+        );
     }
 
     function nextChairNumber() {
       return state.editor.chairs.reduce((max, chair) => Math.max(max, chair.number), 0) + 1;
     }
 
-    elements.canvas.addEventListener('click', (event) => {
-      if (state.suppressClick) {
-        state.suppressClick = false;
+    function addChair(x, y) {
+      if (chairAt(x, y)) {
         return;
       }
-      if (event.target.closest('rect[data-chair-id]')) {
+      state.editor.chairs.push({ id: crypto.randomUUID(), number: nextChairNumber(), grid_x: x, grid_y: y });
+      renderEditor();
+    }
+
+    function eraseAt(x, y) {
+      const chair = chairAt(x, y);
+      if (chair) {
+        state.editor.chairs = state.editor.chairs.filter((item) => item.id !== chair.id);
+        renderEditor();
         return;
       }
 
-      const point = svgPoint(event);
-      const chair = { id: crypto.randomUUID(), number: nextChairNumber(), x: point.x, y: point.y };
-      state.editor.chairs.push(chair);
-      state.editor.selectedId = chair.id;
+      const zone = zoneAt(x, y);
+      if (zone) {
+        state.editor.zones = state.editor.zones.filter((item) => item.id !== zone.id);
+        renderEditor();
+      }
+    }
+
+    function addZoneFromDrag(drag) {
+      const gridX = Math.min(drag.startX, drag.endX);
+      const gridY = Math.min(drag.startY, drag.endY);
+      const width = Math.abs(drag.endX - drag.startX) + 1;
+      const height = Math.abs(drag.endY - drag.startY) + 1;
+
+      const label = (prompt('Название зоны', 'Зона') || '').trim();
+      if (!label) {
+        return;
+      }
+      const colorInput = (prompt('Цвет фона (hex)', DEFAULT_ZONE_COLOR) || '').trim();
+      const color = /^#[0-9a-fA-F]{6}$/.test(colorInput) ? colorInput : DEFAULT_ZONE_COLOR;
+
+      state.editor.zones.push({
+        id: crypto.randomUUID(),
+        label,
+        color,
+        grid_x: gridX,
+        grid_y: gridY,
+        width,
+        height,
+      });
       renderEditor();
-    });
+    }
 
     elements.canvas.addEventListener('pointerdown', (event) => {
-      const rect = event.target.closest('rect[data-chair-id]');
-      if (!rect) {
+      if (event.button !== 0) {
+        return;
+      }
+      const point = cellFromEvent(event);
+
+      if (state.editor.tool === 'chair') {
+        addChair(point.x, point.y);
+        return;
+      }
+      if (state.editor.tool === 'eraser') {
+        eraseAt(point.x, point.y);
         return;
       }
 
-      event.preventDefault();
-      state.editor.selectedId = rect.getAttribute('data-chair-id');
-      state.dragging = { id: state.editor.selectedId, moved: false };
+      state.editor.drag = { startX: point.x, startY: point.y, endX: point.x, endY: point.y };
       renderEditor();
     });
 
     elements.canvas.addEventListener('pointermove', (event) => {
-      if (!state.dragging) {
+      if (!state.editor.drag) {
         return;
       }
-
-      const chair = state.editor.chairs.find((item) => item.id === state.dragging.id);
-      if (!chair) {
-        return;
+      const point = cellFromEvent(event);
+      const drag = state.editor.drag;
+      if (drag.endX !== point.x || drag.endY !== point.y) {
+        drag.endX = point.x;
+        drag.endY = point.y;
+        renderEditor();
       }
-
-      const point = svgPoint(event);
-      chair.x = point.x;
-      chair.y = point.y;
-      state.dragging.moved = true;
-      renderEditor();
     });
 
-    function endDrag() {
-      if (!state.dragging) {
+    function finishDrag() {
+      const drag = state.editor.drag;
+      if (!drag) {
         return;
       }
-      if (state.dragging.moved) {
-        state.suppressClick = true;
-      }
-      state.dragging = null;
-    }
-
-    elements.canvas.addEventListener('pointerup', endDrag);
-    elements.canvas.addEventListener('pointerleave', endDrag);
-
-    function deleteSelectedChair() {
-      if (!state.editor.selectedId) {
-        return;
-      }
-      state.editor.chairs = state.editor.chairs.filter((chair) => chair.id !== state.editor.selectedId);
-      state.editor.selectedId = null;
+      state.editor.drag = null;
+      addZoneFromDrag(drag);
       renderEditor();
     }
 
-    elements.deleteSeat.addEventListener('click', deleteSelectedChair);
+    elements.canvas.addEventListener('pointerup', finishDrag);
+    elements.canvas.addEventListener('pointerleave', finishDrag);
 
-    window.addEventListener('keydown', (event) => {
-      if (event.key !== 'Delete' || elements.editor.hidden) {
-        return;
-      }
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
-        return;
-      }
-      deleteSelectedChair();
-    });
-
-    elements.hallSize.addEventListener('input', () => {
-      state.editor.size = Number(elements.hallSize.value);
-      elements.hallSizeValue.textContent = String(state.editor.size);
-      renderEditor();
-    });
-
-    elements.hallBg.addEventListener('input', () => {
-      state.editor.background = elements.hallBg.value.trim();
-      renderEditor();
-    });
-
-    elements.createHall.addEventListener('click', () => openHallEditor(null));
+    /* ---------- сохранение зала ---------- */
 
     elements.saveHall.addEventListener('click', async () => {
       const name = elements.hallName.value.trim();
@@ -773,17 +896,24 @@
         return;
       }
 
-      const hallPayload = {
-        name,
-        background_image_url: elements.hallBg.value.trim(),
-        chair_size: state.editor.size,
-      };
+      const hallPayload = { name, grid_cols: state.editor.cols, grid_rows: state.editor.rows };
       const chairsPayload = {
         chairs: state.editor.chairs.map((chair) => ({
           id: chair.id,
           number: chair.number,
-          x: chair.x,
-          y: chair.y,
+          grid_x: chair.grid_x,
+          grid_y: chair.grid_y,
+        })),
+      };
+      const zonesPayload = {
+        zones: state.editor.zones.map((zone) => ({
+          id: zone.id,
+          label: zone.label,
+          color: zone.color,
+          grid_x: zone.grid_x,
+          grid_y: zone.grid_y,
+          width: zone.width,
+          height: zone.height,
         })),
       };
 
@@ -798,19 +928,27 @@
           await request('PUT', `/admin/halls/${encodeURIComponent(state.editor.hallId)}`, hallPayload);
         }
 
-        const saved = await request(
+        const savedChairs = await request(
           'PUT',
           `/admin/halls/${encodeURIComponent(state.editor.hallId)}/chairs`,
           chairsPayload
         );
-
-        if (Array.isArray(saved.chairs)) {
-          state.editor.chairs = saved.chairs.map((chair) => ({
+        if (Array.isArray(savedChairs.chairs)) {
+          state.editor.chairs = savedChairs.chairs.map((chair) => ({
             id: chair.id,
             number: Number(chair.number),
-            x: Number(chair.x),
-            y: Number(chair.y),
+            grid_x: Number(chair.grid_x),
+            grid_y: Number(chair.grid_y),
           }));
+        }
+
+        const savedZones = await request(
+          'PUT',
+          `/admin/halls/${encodeURIComponent(state.editor.hallId)}/zones`,
+          zonesPayload
+        );
+        if (Array.isArray(savedZones.zones)) {
+          state.editor.zones = savedZones.zones.map((zone) => ({ ...zone }));
         }
 
         renderEditor();
@@ -818,10 +956,36 @@
         showAlert(elements.hallAlert, 'Зал сохранён', 'success');
       } catch (error) {
         showAlert(elements.hallAlert, `Не удалось сохранить зал: ${error.message}`, 'error');
+        if (error.code === 'CHAIR_HAS_BOOKINGS') {
+          // Стул с бронью не удалён — перечитываем схему, чтобы редактор показывал актуальное состояние.
+          await reloadEditorData();
+        }
       } finally {
         elements.saveHall.disabled = false;
       }
     });
+
+    async function reloadEditorData() {
+      if (!state.editor.hallId) {
+        return;
+      }
+      try {
+        const [chairs, zones] = await Promise.all([
+          request('GET', `/admin/halls/${encodeURIComponent(state.editor.hallId)}/chairs`),
+          request('GET', `/admin/halls/${encodeURIComponent(state.editor.hallId)}/zones`),
+        ]);
+        state.editor.chairs = chairs.map((chair) => ({
+          id: chair.id,
+          number: Number(chair.number),
+          grid_x: Number(chair.grid_x),
+          grid_y: Number(chair.grid_y),
+        }));
+        state.editor.zones = zones.map((zone) => ({ ...zone }));
+        renderEditor();
+      } catch (error) {
+        showAlert(elements.hallAlert, `Не удалось перечитать схему: ${error.message}`, 'error');
+      }
+    }
 
     /* ---------- старт ---------- */
 

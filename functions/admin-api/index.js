@@ -89,7 +89,7 @@ const CANCEL_BOOKING = `
 `;
 
 const LIST_HALLS = `
-  SELECT id, name, background_image_url, chair_size FROM halls ORDER BY name;
+  SELECT id, name, grid_cols, grid_rows FROM halls ORDER BY name;
 `;
 
 const SELECT_HALL = `
@@ -100,30 +100,29 @@ const SELECT_HALL = `
 const INSERT_HALL = `
   DECLARE $id AS Utf8;
   DECLARE $name AS Utf8;
-  DECLARE $background_image_url AS Utf8;
-  DECLARE $chair_size AS Int32;
+  DECLARE $grid_cols AS Int32;
+  DECLARE $grid_rows AS Int32;
   DECLARE $now AS Timestamp;
 
-  UPSERT INTO halls (id, name, background_image_url, chair_size, created_at, updated_at)
-  VALUES ($id, $name, $background_image_url, $chair_size, $now, $now);
+  UPSERT INTO halls (id, name, grid_cols, grid_rows, created_at, updated_at)
+  VALUES ($id, $name, $grid_cols, $grid_rows, $now, $now);
 `;
 
 const UPDATE_HALL = `
   DECLARE $id AS Utf8;
   DECLARE $name AS Utf8;
-  DECLARE $background_image_url AS Utf8;
-  DECLARE $chair_size AS Int32;
+  DECLARE $grid_cols AS Int32;
+  DECLARE $grid_rows AS Int32;
   DECLARE $now AS Timestamp;
 
   UPDATE halls
-  SET name = $name, background_image_url = $background_image_url,
-      chair_size = $chair_size, updated_at = $now
+  SET name = $name, grid_cols = $grid_cols, grid_rows = $grid_rows, updated_at = $now
   WHERE id = $id;
 `;
 
 const LIST_CHAIRS = `
   DECLARE $hall_id AS Utf8;
-  SELECT id, number, x, y FROM chairs
+  SELECT id, number, grid_x, grid_y FROM chairs
   WHERE hall_id = $hall_id AND is_deleted = false
   ORDER BY number;
 `;
@@ -132,12 +131,39 @@ const UPSERT_CHAIR = `
   DECLARE $id AS Utf8;
   DECLARE $hall_id AS Utf8;
   DECLARE $number AS Int32;
-  DECLARE $x AS Int32;
-  DECLARE $y AS Int32;
+  DECLARE $grid_x AS Int32;
+  DECLARE $grid_y AS Int32;
   DECLARE $now AS Timestamp;
 
-  UPSERT INTO chairs (id, hall_id, number, x, y, is_deleted, created_at, updated_at)
-  VALUES ($id, $hall_id, $number, $x, $y, false, $now, $now);
+  UPSERT INTO chairs (id, hall_id, number, grid_x, grid_y, is_deleted, created_at, updated_at)
+  VALUES ($id, $hall_id, $number, $grid_x, $grid_y, false, $now, $now);
+`;
+
+const LIST_ZONES = `
+  DECLARE $hall_id AS Utf8;
+  SELECT id, label, color, grid_x, grid_y, width, height FROM zones
+  WHERE hall_id = $hall_id
+  ORDER BY grid_y, grid_x;
+`;
+
+const UPSERT_ZONE = `
+  DECLARE $id AS Utf8;
+  DECLARE $hall_id AS Utf8;
+  DECLARE $label AS Utf8;
+  DECLARE $color AS Utf8;
+  DECLARE $grid_x AS Int32;
+  DECLARE $grid_y AS Int32;
+  DECLARE $width AS Int32;
+  DECLARE $height AS Int32;
+  DECLARE $now AS Timestamp;
+
+  UPSERT INTO zones (id, hall_id, label, color, grid_x, grid_y, width, height, created_at, updated_at)
+  VALUES ($id, $hall_id, $label, $color, $grid_x, $grid_y, $width, $height, $now, $now);
+`;
+
+const DELETE_ZONE = `
+  DECLARE $id AS Utf8;
+  DELETE FROM zones WHERE id = $id;
 `;
 
 const SOFT_DELETE_CHAIR = `
@@ -174,7 +200,15 @@ module.exports.handler = async (event, context) => {
     const handler = {
       plays: { GET: listPlays, POST: createPlay, PUT: updatePlay, DELETE: deletePlay },
       bookings: { GET: listBookings, DELETE: cancelBooking },
-      halls: { GET: listHalls, POST: createHall, PUT: updateHall, 'chairs:GET': listChairs, 'chairs:PUT': saveChairs },
+      halls: {
+        GET: listHalls,
+        POST: createHall,
+        PUT: updateHall,
+        'chairs:GET': listChairs,
+        'chairs:PUT': saveChairs,
+        'zones:GET': listZones,
+        'zones:PUT': saveZones,
+      },
     };
 
     const section = segments[1];
@@ -436,8 +470,8 @@ async function saveChairs({ driver, event, id }) {
               $id: TypedValues.utf8(chair.id),
               $hall_id: TypedValues.utf8(id),
               $number: TypedValues.int32(chair.number),
-              $x: TypedValues.int32(chair.x),
-              $y: TypedValues.int32(chair.y),
+              $grid_x: TypedValues.int32(chair.grid_x),
+              $grid_y: TypedValues.int32(chair.grid_y),
               $now: TypedValues.timestamp(now),
             },
           })
@@ -467,6 +501,71 @@ async function saveChairs({ driver, event, id }) {
       readRows(await session.execute({ text: LIST_CHAIRS, parameters: { $hall_id: TypedValues.utf8(id) } })),
   });
   return respond(200, { saved: true, chairs: chairs.map(toChair) });
+}
+
+async function listZones({ driver, id }) {
+  if (!id) {
+    throw httpError(400, 'INVALID_INPUT', 'Не указан id зала');
+  }
+  const zones = await driver.queryClient.do({
+    fn: async (session) =>
+      readRows(await session.execute({ text: LIST_ZONES, parameters: { $hall_id: TypedValues.utf8(id) } })),
+  });
+  return respond(200, zones.map(toZone));
+}
+
+// Массовое сохранение зон: присланные создаются/обновляются, отсутствующие удаляются.
+async function saveZones({ driver, event, id }) {
+  if (!id) {
+    throw httpError(400, 'INVALID_INPUT', 'Не указан id зала');
+  }
+
+  const incoming = parseZonesInput(parseBody(event));
+  const now = new Date();
+
+  await driver.queryClient.doTx({
+    fn: async (session) => {
+      const existing = await readRows(
+        await session.execute({ text: LIST_ZONES, parameters: { $hall_id: TypedValues.utf8(id) } })
+      );
+
+      const incomingIds = new Set(incoming.map((zone) => zone.id));
+
+      for (const zone of incoming) {
+        await (
+          await session.execute({
+            text: UPSERT_ZONE,
+            parameters: {
+              $id: TypedValues.utf8(zone.id),
+              $hall_id: TypedValues.utf8(id),
+              $label: TypedValues.utf8(zone.label),
+              $color: TypedValues.utf8(zone.color),
+              $grid_x: TypedValues.int32(zone.grid_x),
+              $grid_y: TypedValues.int32(zone.grid_y),
+              $width: TypedValues.int32(zone.width),
+              $height: TypedValues.int32(zone.height),
+              $now: TypedValues.timestamp(now),
+            },
+          })
+        ).opFinished;
+      }
+
+      for (const zone of existing.filter((item) => !incomingIds.has(item.id))) {
+        await (
+          await session.execute({
+            text: DELETE_ZONE,
+            parameters: { $id: TypedValues.utf8(zone.id) },
+          })
+        ).opFinished;
+      }
+    },
+  });
+
+  const zones = await driver.queryClient.do({
+    fn: async (session) =>
+      readRows(await session.execute({ text: LIST_ZONES, parameters: { $hall_id: TypedValues.utf8(id) } })),
+  });
+  return respond(200, { saved: true, zones: zones.map(toZone) });
 }
 
 /* ---------------- валидация и преобразования ---------------- */
@@ -508,16 +607,16 @@ function parseHallInput(body) {
     throw httpError(400, 'INVALID_INPUT', 'Поле name обязательно');
   }
 
-  const chairSize = Number(body.chair_size);
-  if (!Number.isInteger(chairSize) || chairSize <= 0 || chairSize > 200) {
-    throw httpError(400, 'INVALID_INPUT', 'Поле chair_size должно быть целым числом от 1 до 200');
+  const gridCols = body.grid_cols === undefined ? 30 : Number(body.grid_cols);
+  const gridRows = body.grid_rows === undefined ? 20 : Number(body.grid_rows);
+  if (!Number.isInteger(gridCols) || gridCols < 1 || gridCols > 100) {
+    throw httpError(400, 'INVALID_INPUT', 'Поле grid_cols должно быть целым числом от 1 до 100');
+  }
+  if (!Number.isInteger(gridRows) || gridRows < 1 || gridRows > 100) {
+    throw httpError(400, 'INVALID_INPUT', 'Поле grid_rows должно быть целым числом от 1 до 100');
   }
 
-  return {
-    name,
-    background_image_url: typeof body.background_image_url === 'string' ? body.background_image_url : '',
-    chair_size: chairSize,
-  };
+  return { name, grid_cols: gridCols, grid_rows: gridRows };
 }
 
 function parseChairsInput(body) {
@@ -534,19 +633,55 @@ function parseChairsInput(body) {
     }
     seen.add(id);
 
-    const x = Number(chair.x);
-    const y = Number(chair.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      throw httpError(400, 'INVALID_INPUT', 'Координаты стула должны быть числами');
+    const gridX = Number(chair.grid_x);
+    const gridY = Number(chair.grid_y);
+    if (!Number.isInteger(gridX) || !Number.isInteger(gridY) || gridX < 0 || gridY < 0) {
+      throw httpError(400, 'INVALID_INPUT', 'Координаты стула grid_x/grid_y должны быть целыми и неотрицательными');
     }
 
     const number = Number(chair.number);
     return {
       id,
       number: Number.isInteger(number) && number > 0 ? number : index + 1,
-      x: Math.round(x),
-      y: Math.round(y),
+      grid_x: gridX,
+      grid_y: gridY,
     };
+  });
+}
+
+function parseZonesInput(body) {
+  const list = Array.isArray(body.zones) ? body.zones : Array.isArray(body) ? body : null;
+  if (!list) {
+    throw httpError(400, 'INVALID_INPUT', 'Ожидается массив зон в поле zones');
+  }
+
+  const seen = new Set();
+  return list.map((zone) => {
+    const id = typeof zone.id === 'string' && zone.id.trim() ? zone.id.trim() : randomUUID();
+    if (seen.has(id)) {
+      throw httpError(400, 'INVALID_INPUT', `Дублирующаяся зона ${id}`);
+    }
+    seen.add(id);
+
+    const label = typeof zone.label === 'string' ? zone.label.trim() : '';
+    if (!label) {
+      throw httpError(400, 'INVALID_INPUT', 'Поле label у зоны обязательно');
+    }
+
+    const color = typeof zone.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(zone.color) ? zone.color : '#f5f5dc';
+
+    const gridX = Number(zone.grid_x);
+    const gridY = Number(zone.grid_y);
+    const width = Number(zone.width);
+    const height = Number(zone.height);
+    if (![gridX, gridY, width, height].every((value) => Number.isInteger(value))) {
+      throw httpError(400, 'INVALID_INPUT', 'Координаты и размеры зоны должны быть целыми числами');
+    }
+    if (gridX < 0 || gridY < 0 || width < 1 || height < 1) {
+      throw httpError(400, 'INVALID_INPUT', 'Координаты зоны не могут быть отрицательными, размер — меньше 1');
+    }
+
+    return { id, label, color, grid_x: gridX, grid_y: gridY, width, height };
   });
 }
 
@@ -567,8 +702,8 @@ function hallParams(hall, now) {
   return {
     $id: TypedValues.utf8(hall.id),
     $name: TypedValues.utf8(hall.name),
-    $background_image_url: TypedValues.utf8(hall.background_image_url || ''),
-    $chair_size: TypedValues.int32(hall.chair_size),
+    $grid_cols: TypedValues.int32(hall.grid_cols),
+    $grid_rows: TypedValues.int32(hall.grid_rows),
     $now: TypedValues.timestamp(now),
   };
 }
@@ -590,13 +725,30 @@ function toHall(row) {
   return {
     id: row.id,
     name: row.name,
-    background_image_url: row.backgroundImageUrl,
-    chair_size: row.chairSize,
+    grid_cols: Number(row.gridCols),
+    grid_rows: Number(row.gridRows),
   };
 }
 
 function toChair(row) {
-  return { id: row.id, number: Number(row.number), x: Number(row.x), y: Number(row.y) };
+  return {
+    id: row.id,
+    number: Number(row.number),
+    grid_x: Number(row.gridX),
+    grid_y: Number(row.gridY),
+  };
+}
+
+function toZone(row) {
+  return {
+    id: row.id,
+    label: row.label,
+    color: row.color,
+    grid_x: Number(row.gridX),
+    grid_y: Number(row.gridY),
+    width: Number(row.width),
+    height: Number(row.height),
+  };
 }
 
 function toPlayObject(play) {
@@ -615,8 +767,8 @@ function toHallObject(hall) {
   return {
     id: hall.id,
     name: hall.name,
-    background_image_url: hall.background_image_url,
-    chair_size: hall.chair_size,
+    grid_cols: hall.grid_cols,
+    grid_rows: hall.grid_rows,
   };
 }
 

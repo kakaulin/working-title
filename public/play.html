@@ -143,6 +143,7 @@
     const state = {
       hall: null,
       chairs: [],
+      zones: [],
       taken: new Set(),
       selected: new Set(),
       holds: [],
@@ -188,7 +189,7 @@
       }
 
       try {
-        const { play, hall, chairs, bookings } = await fetchPlay();
+        const { play, hall, chairs, zones, bookings } = await fetchPlay();
 
         document.title = `${play.title} — Рабочее название`;
         elements.title.textContent = play.title;
@@ -208,6 +209,7 @@
 
         state.hall = hall;
         state.chairs = chairs;
+        state.zones = Array.isArray(zones) ? zones : [];
         state.taken = new Set(bookings.map((booking) => booking.chair_id));
         // После перезагрузки данных выбранными могут остаться только свободные места.
         state.selected = new Set([...state.selected].filter((id) => !state.taken.has(id)));
@@ -228,32 +230,54 @@
     }
 
     function renderHall() {
-      const size = Number(state.hall && state.hall.chair_size) || 40;
+      const cols = Number((state.hall && state.hall.grid_cols) || 30);
+      const rows = Number((state.hall && state.hall.grid_rows) || 20);
+      const cellSize = 40;
       const svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('viewBox', '0 0 1500 1000');
+      svg.setAttribute('viewBox', `0 0 ${cols * cellSize} ${rows * cellSize}`);
       svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
       svg.setAttribute('role', 'group');
       svg.setAttribute('aria-label', 'Схема зала');
 
-      if (state.hall && state.hall.background_image_url) {
-        const background = document.createElementNS(SVG_NS, 'image');
-        background.setAttribute('href', state.hall.background_image_url);
-        background.setAttribute('x', '0');
-        background.setAttribute('y', '0');
-        background.setAttribute('width', '1500');
-        background.setAttribute('height', '1000');
-        background.setAttribute('preserveAspectRatio', 'none');
-        background.setAttribute('opacity', '0.35');
-        svg.append(background);
+      const background = document.createElementNS(SVG_NS, 'rect');
+      background.setAttribute('x', '0');
+      background.setAttribute('y', '0');
+      background.setAttribute('width', String(cols * cellSize));
+      background.setAttribute('height', String(rows * cellSize));
+      background.setAttribute('class', 'hall-background');
+      svg.append(background);
+
+      // Зоны (сцена, вход) под стульями
+      for (const zone of state.zones) {
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(zone.grid_x * cellSize));
+        rect.setAttribute('y', String(zone.grid_y * cellSize));
+        rect.setAttribute('width', String(zone.width * cellSize));
+        rect.setAttribute('height', String(zone.height * cellSize));
+        rect.setAttribute('fill', zone.color);
+        rect.setAttribute('class', 'hall-zone');
+        svg.append(rect);
+
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('x', String(zone.grid_x * cellSize + (zone.width * cellSize) / 2));
+        label.setAttribute('y', String(zone.grid_y * cellSize + (zone.height * cellSize) / 2));
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('class', 'hall-zone__label');
+        label.textContent = zone.label;
+        svg.append(label);
       }
 
       for (const chair of state.chairs) {
+        const padding = 4;
+        const x = chair.grid_x * cellSize;
+        const y = chair.grid_y * cellSize;
+
         const rect = document.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(chair.x - size / 2));
-        rect.setAttribute('y', String(chair.y - size / 2));
-        rect.setAttribute('width', String(size));
-        rect.setAttribute('height', String(size));
-        rect.setAttribute('rx', String(Math.max(4, size * 0.15)));
+        rect.setAttribute('x', String(x + padding));
+        rect.setAttribute('y', String(y + padding));
+        rect.setAttribute('width', String(cellSize - padding * 2));
+        rect.setAttribute('height', String(cellSize - padding * 2));
+        rect.setAttribute('rx', String(Math.max(4, (cellSize - padding * 2) * 0.15)));
         rect.setAttribute('class', seatClass(chair.id));
         rect.setAttribute('data-chair-id', chair.id);
         rect.setAttribute('data-chair-number', String(chair.number));
@@ -266,8 +290,8 @@
 
         const label = document.createElementNS(SVG_NS, 'text');
         label.setAttribute('class', 'seat__number');
-        label.setAttribute('x', String(chair.x));
-        label.setAttribute('y', String(chair.y));
+        label.setAttribute('x', String(x + cellSize / 2));
+        label.setAttribute('y', String(y + cellSize / 2));
         label.setAttribute('text-anchor', 'middle');
         label.textContent = String(chair.number);
 
