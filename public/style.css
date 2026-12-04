@@ -16,8 +16,9 @@
   --radius: 2px;
 
   /* Места на схеме зала */
-  --seat-free: #2b2a29;
-  --seat-free-stroke: #555552;
+  --seat-free: #555552;
+  --seat-free-stroke: #797979;
+  --seat-hover: #2b2a29;
   --seat-taken: #555552;
   --seat-selected: #ffe066;
   --seat-label: #ffffff;
@@ -525,14 +526,25 @@ a {
 
 /* Донаты: при hover фон и текст темнее на два тона палитры neutral */
 .btn-donate {
-  background: #797979;
+  background: #555552;
   color: #ffffff;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-donate:hover {
   background: #2b2a29;
-  color: #eae9e8;
+  color: #ffffff;
+}
+
+/* Кружок-разделитель в строке даты/площадки */
+.dot {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin: 0 1.2rem;
+  vertical-align: middle;
+  background: var(--foreground);
+  border-radius: 50%;
 }
 
 /* ---------- Схема зала ---------- */
@@ -610,15 +622,17 @@ a {
 
 .hall-zone__label {
   fill: #18181b;
-  font-family: inherit;
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.016em;
+  text-transform: uppercase;
   pointer-events: none;
   user-select: none;
 }
 
 .seat {
-  stroke-width: 2;
+  stroke-width: 0.5;
   transition: fill 0.12s ease;
 }
 
@@ -629,7 +643,7 @@ a {
 }
 
 .seat--free:hover {
-  fill: var(--seat-selected);
+  fill: var(--seat-hover);
 }
 
 .seat--free:focus-visible {
@@ -644,11 +658,12 @@ a {
   opacity: 0.5;
 }
 
-/* Место удерживается (HELD): тот же брендовый акцент, но темнее */
+/* Место удерживается (HELD): тоже нейтральное, акцент — только у выбранного */
 .seat--held {
-  fill: color-mix(in srgb, var(--primary) 70%, black);
+  fill: var(--seat-taken);
   stroke: transparent;
   cursor: not-allowed;
+  opacity: 0.7;
 }
 
 .seat--selected {
@@ -661,15 +676,13 @@ a {
   fill: var(--primary-foreground);
 }
 
-.seat--free:hover + .seat__number {
-  fill: var(--primary-foreground);
-}
-
 .seat__number {
   fill: var(--seat-label);
-  font-family: inherit;
-  font-size: 1.2rem;
-  font-weight: 600;
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.016em;
+  text-transform: uppercase;
   text-anchor: middle;
   dominant-baseline: central;
   pointer-events: none;
@@ -766,20 +779,21 @@ a {
   justify-content: center;
   height: 40px;
   padding: 0 16px;
-  background: transparent;
-  color: var(--foreground);
-  border: 1px solid var(--border);
+  background: #555552;
+  color: #ffffff;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   font: inherit;
   font-size: 1.4rem;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .btn-secondary:hover {
-  border-color: var(--ring);
-  color: var(--primary);
+  background: #2b2a29;
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .btn-secondary:focus-visible {
@@ -987,9 +1001,11 @@ a {
 
 .grid-zone__label {
   fill: #000000;
-  font-family: inherit;
-  font-size: 1.3rem;
-  font-weight: 600;
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.016em;
+  text-transform: uppercase;
   pointer-events: none;
   user-select: none;
 }

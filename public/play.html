@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=6">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="tailwind.css?v=7">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -35,12 +35,12 @@
       <section class="col-span-12 mt-24 lg:col-start-3 lg:col-span-8" aria-labelledby="hall-title">
         <h2 id="hall-title" class="sr-only">Схема зала</h2>
         <div class="mb-16 flex flex-wrap items-center justify-between gap-16">
-          <div class="flex flex-wrap items-center gap-16 text-caption-md text-ink-body">
-            <span class="flex items-center gap-8"><span class="h-12 w-12 border border-line-default bg-gray-700"></span>свободно</span>
+          <div class="flex flex-wrap items-center gap-16 text-body-sm text-ink-body">
+            <span class="flex items-center gap-8"><span class="h-12 w-12 border border-line-default bg-gray-600"></span>свободно</span>
             <span class="flex items-center gap-8"><span class="h-12 w-12 bg-primary"></span>выбрано</span>
             <span class="flex items-center gap-8"><span class="h-12 w-12 bg-gray-600"></span>занято</span>
           </div>
-          <span id="hall-info" class="text-caption-md text-ink-body"></span>
+          <span id="hall-info" class="text-body-sm text-ink-body"></span>
         </div>
 
         <div id="hall-map" class="hall__map" role="group" aria-label="Схема зала"></div>
@@ -49,8 +49,8 @@
 
       <div class="col-span-12 mt-48 grid gap-48 md:grid-cols-[453px_334px] md:justify-between lg:col-start-3 lg:col-span-8">
         <div>
-          <p id="selection-counter" class="font-display text-[4rem] font-bold leading-[1.04] text-gray-500 lg:text-heading-h2">
-            выбрано <strong class="text-ink-primary">0</strong> из 3
+          <p id="selection-counter" class="font-display text-[4rem] font-bold uppercase leading-[1.04] text-gray-500 lg:text-heading-h2">
+            выбрано <strong>0</strong> из 3
           </p>
           <p class="mt-12 max-w-[453px] text-body-md text-ink-primary">
             На одну электронную почту можно забронировать не больше 3 билетов. Спектакль полностью бесплатен и пройдёт
@@ -176,10 +176,10 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
-  <script src="dialog.js?v=6"></script>
+  <script src="dialog.js?v=7"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=6"></script>
-  <script src="otp-input.js?v=6"></script>
+  <script src="donate.js?v=7"></script>
+  <script src="otp-input.js?v=7"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const MAX_SEATS = 3;
@@ -289,7 +289,7 @@
         elements.meta.textContent = ['спектакль', `${play.duration_minutes} минут`]
           .filter(Boolean)
           .join(' · ');
-        elements.when.textContent = `${formatDate(play.start_time_utc)} · центр «Продвижение»`;
+        elements.when.innerHTML = `${formatDate(play.start_time_utc)} <span class="dot" aria-hidden="true"></span> центр «Продвижение»`;
         elements.description.textContent = play.description || '';
 
         if (play.poster_url) {
@@ -403,6 +403,16 @@
     function updateFormState() {
       const count = state.selected.size;
       elements.counter.innerHTML = `выбрано <strong>${count}</strong> из ${MAX_SEATS}`;
+      elements.counter.classList.toggle('text-ink-primary', count > 0);
+      elements.counter.classList.toggle('text-gray-500', count === 0);
+
+      // Если холды уже созданы, но модалку закрыли, кнопка продолжает бронь.
+      const pending = state.holds.length > 0;
+      elements.bookButton.textContent = pending ? 'Продолжить бронь' : 'Забронировать';
+      if (pending) {
+        elements.bookButton.disabled = false;
+        return;
+      }
 
       const fields = elements.form.elements;
       const filled =
@@ -550,6 +560,13 @@
     elements.form.addEventListener('submit', async (event) => {
       event.preventDefault();
 
+      // Бронь уже создана (холды есть), но окно с кодом закрыли — открываем его снова.
+      if (state.holds.length > 0) {
+        openOtpModal();
+        startCountdown(state.expiresAt || Date.now());
+        return;
+      }
+
       const fields = elements.form.elements;
       const draft = {
         first_name: fields.first_name.value.trim(),
@@ -636,9 +653,11 @@
       stopResendCooldown();
     }
 
-    // Esc, крестик и клик по оверлею закрывают диалог через Dialog — сбрасываем кулдаун.
+    // Esc, крестик и клик по оверлею закрывают диалог через Dialog — сбрасываем кулдаун,
+    // а кнопка формы превращается в «Продолжить бронь».
     elements.modal.addEventListener('dialog:close', () => {
       stopResendCooldown();
+      updateFormState();
     });
 
     function showOtpError(message) {
@@ -672,6 +691,7 @@
         elements.timer.hidden = true;
         closeOtpModal();
         state.holds = [];
+        updateFormState();
         elements.form.hidden = true;
         elements.doneBlock.hidden = false;
         showAlert('Бронь подтверждена!', 'success');
