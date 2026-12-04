@@ -6,16 +6,16 @@
   const DONATE_TEXT =
     'Наши спектакли бесплатны, но ремонт сцены и реквизит стоят денег. Если вам нравится то, что мы делаем, поддержите нас на любую сумму';
 
-  const ICONS = [
-    '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z"/>',
-    '<path d="M11.53 2.3a1 1 0 0 1 1.94 0l2.1 6.46h6.79a1 1 0 0 1 .59 1.8l-5.5 4-2.1 6.45a1 1 0 0 1-1.9 0l-2.1-6.45-5.5-4a1 1 0 0 1 .58-1.8h6.8Z"/>',
-    '<path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/>',
-    '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
-  ];
+  const ICON_PATHS = `
+    <path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16" />
+    <path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
+    <path d="m2 15 6 6" />
+    <path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z" />
+  `;
 
   const token = Math.random().toString(36).slice(2, 10);
   const donateUrl = `https://example.com/donate/${token}`;
-  const iconPath = ICONS[Math.floor(Math.random() * ICONS.length)];
+  const iconPath = ICON_PATHS;
 
   function renderQr(value) {
     const qr = qrcode(0, 'H');
@@ -75,7 +75,8 @@
             <span class="qr__logo" aria-hidden="true">
               <span class="qr__logo-inner">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                     preserveAspectRatio="xMidYMid meet" aria-hidden="true">
                   ${iconPath}
                 </svg>
               </span>
