@@ -329,7 +329,7 @@ a {
 .legal h1 {
   margin: 0 0 4.8rem;
   font-family: 'Druk Cyr', 'Arial Black', system-ui, sans-serif;
-  font-size: clamp(4.8rem, 8vw, 12.8rem);
+  font-size: clamp(8rem, 6.67vw, 12.8rem);
   line-height: 0.91;
   font-weight: 500;
   letter-spacing: 0;
@@ -1318,6 +1318,24 @@ a {
   border-radius: var(--radius);
   font: inherit;
   font-size: 1.4rem;
+}
+
+/* Главная: до 954px контент занимает 90vh, hero по центру */
+@media (max-width: 954px) {
+  body.home > main {
+    min-height: 90vh;
+  }
+}
+
+/* Перенос «Мы / здесь — театр» только на очень узких экранах */
+.hero-br {
+  display: none;
+}
+
+@media (max-width: 459px) {
+  .hero-br {
+    display: inline;
+  }
 }
 
 /* Мобильный футер: блоки друг под другом по центру */

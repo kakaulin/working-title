@@ -19,7 +19,7 @@ function createCard(play) {
   // Постер — тоже ссылка: кликабельна вся карточка.
   const media = document.createElement('a');
   media.href = playHref;
-  media.className = 'play-item__media h-[496px] w-full max-w-[334px] shrink-0 overflow-hidden bg-gray-500';
+  media.className = 'play-item__media mx-auto h-[496px] w-full max-w-[334px] shrink-0 overflow-hidden bg-gray-500 md:mx-0';
   const poster = document.createElement('img');
   poster.className = 'h-full w-full object-cover';
   poster.loading = 'lazy';
@@ -33,7 +33,7 @@ function createCard(play) {
   card.append(media);
 
   const body = document.createElement('div');
-  body.className = 'flex w-full max-w-[438px] flex-col';
+  body.className = 'mx-auto flex w-full max-w-[438px] flex-col md:mx-0';
 
   const meta = document.createElement('p');
   meta.className = 'text-caption-md font-bold uppercase tracking-wide text-gray-500';
