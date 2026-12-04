@@ -465,7 +465,7 @@ a {
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
-  padding: 0 16px;
+  padding: 0 88px 0 16px;
   background: transparent;
   color: var(--foreground);
   border: 0;
@@ -482,34 +482,40 @@ a {
 .input-group__addon {
   order: 1;
   display: flex;
-  align-items: center;
-  padding-right: 8px;
+  align-self: stretch;
+  height: auto;
+  padding: 0;
 }
 
+/* Неактивное состояние: подложка neutral/600, стрелка neutral/400, клики игнорируются */
 .input-group__button {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 72px;
+  height: 100%;
   padding: 0;
   color: #aaa9a4;
-  background: transparent;
+  background: #555552;
   border: 0;
-  border-radius: var(--radius);
-  cursor: pointer;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  cursor: default;
+  pointer-events: none;
   transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.input-group__button:hover {
-  background: #2b2a29;
 }
 
 .input-group__button svg {
   display: block;
 }
 
+/* Заполненная форма: стрелка белая, кнопка кликабельна, hover — подложка neutral/700 */
 .input-group:has(.input-group__input:not(:placeholder-shown)) .input-group__button {
   color: #ffffff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.input-group:has(.input-group__input:not(:placeholder-shown)) .input-group__button:hover {
+  background: #2b2a29;
 }
 
 /* Ссылка на политику в футере: neutral/default → светлее на hover */
