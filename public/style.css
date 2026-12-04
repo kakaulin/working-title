@@ -168,6 +168,14 @@ textarea {
   font-family: 'Golos UI', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* 1024–1415px: контент не должен прилипать к краям экрана */
+@media (min-width: 1024px) and (max-width: 1415px) {
+  .max-w-content {
+    padding-left: 64px;
+    padding-right: 64px;
+  }
+}
+
 /* Логотип в хэдере: два текстовых блока */
 .site-logo {
   display: grid;
@@ -213,6 +221,42 @@ textarea {
   object-fit: contain;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .legal h1 {
+    font-size: 12.8rem;
+    line-height: 11.6rem;
+  }
+}
+
+/* Спиннер загрузки страницы (shadcn Spinner) */
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: var(--background);
+}
+
+.page-loader[hidden] {
+  display: none;
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgb(255 255 255 / 0.2);
+  border-top-color: var(--foreground);
+  border-radius: 50%;
+  animation: spinner-rotate 0.8s linear infinite;
+}
+
+@keyframes spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Ограничение ширины только для админки: у маркетинговых страниц свой контейнер. */

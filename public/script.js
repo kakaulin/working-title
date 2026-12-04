@@ -62,8 +62,14 @@ function createCard(play) {
   return card;
 }
 
+function hideLoader() {
+  const loader = document.getElementById('page-loader');
+  if (loader) loader.hidden = true;
+}
+
 async function loadPlays() {
   if (!grid || !statusEl) {
+    hideLoader();
     return;
   }
 
@@ -76,14 +82,17 @@ async function loadPlays() {
     const plays = await response.json();
     if (plays.length === 0) {
       statusEl.textContent = 'Пока нет предстоящих спектаклей.';
+      hideLoader();
       return;
     }
 
     statusEl.textContent = '';
     grid.append(...plays.map(createCard));
+    hideLoader();
   } catch (error) {
     statusEl.textContent = '';
     if (window.toast) window.toast(`Не удалось загрузить афишу: ${error.message}`, 'error');
+    hideLoader();
   }
 }
 
