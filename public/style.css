@@ -215,12 +215,6 @@ a {
 
 /* ---------- Карточки спектаклей ---------- */
 
-.grid {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-}
-
 .play-card {
   background: var(--card);
   color: var(--card-foreground);
@@ -381,7 +375,7 @@ a {
 /* ---------- Юридический текст (политика ПДн) ---------- */
 
 .legal {
-  max-width: 800px;
+  max-width: none;
 }
 
 .legal h1 {

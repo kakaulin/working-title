@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=4">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="tailwind.css?v=6">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -17,22 +17,22 @@
   </header>
 
   <main class="flex-1">
-    <div class="mx-auto w-full max-w-content px-16 pt-48 lg:px-0">
-      <div class="mx-auto flex max-w-[1099px] flex-col gap-24 md:flex-row">
-        <div class="relative h-[420px] w-full shrink-0 overflow-hidden bg-gray-500 md:h-[673px] md:w-[454px]">
+    <div class="mx-auto grid w-full max-w-content grid-cols-12 gap-24 px-16 pt-48 lg:px-0">
+      <div class="col-span-12 grid grid-cols-[40fr_60fr] items-start gap-24 lg:col-start-2 lg:col-span-10">
+        <div class="relative aspect-[2000/2966] w-full overflow-hidden bg-gray-500">
           <img id="play-poster" class="h-full w-full object-cover" alt="" hidden>
         </div>
 
-        <div class="flex w-full max-w-[621px] flex-col gap-8">
+        <div class="flex w-full flex-col gap-8">
           <p id="play-meta" class="text-overline-md font-bold uppercase tracking-wide text-ink-primary"></p>
           <h1 id="play-title" class="font-display text-[4.8rem] font-medium leading-[0.92] md:text-[9.6rem] lg:text-heading-h1">Загрузка…</h1>
           <p id="play-description" class="mt-16 text-lead-md font-medium text-ink-primary"></p>
         </div>
       </div>
 
-      <p id="play-when" class="mt-48 font-display text-[3.2rem] font-bold uppercase leading-[1.04] text-ink-primary md:text-[4.8rem] lg:text-heading-h2"></p>
+      <p id="play-when" class="col-span-12 mt-48 font-display text-[3.2rem] font-bold uppercase leading-[1.04] text-ink-primary md:text-[4.8rem] lg:col-start-3 lg:col-span-8 lg:text-heading-h2"></p>
 
-      <section class="mt-24" aria-labelledby="hall-title">
+      <section class="col-span-12 mt-24 lg:col-start-3 lg:col-span-8" aria-labelledby="hall-title">
         <h2 id="hall-title" class="sr-only">Схема зала</h2>
         <div class="mb-16 flex flex-wrap items-center justify-between gap-16">
           <div class="flex flex-wrap items-center gap-16 text-caption-md text-ink-body">
@@ -47,7 +47,7 @@
         <p id="hall-status" class="status mt-8"></p>
       </section>
 
-      <div class="mt-48 grid gap-48 md:grid-cols-[453px_334px]">
+      <div class="col-span-12 mt-48 grid gap-48 md:grid-cols-[453px_334px] md:justify-between lg:col-start-3 lg:col-span-8">
         <div>
           <p id="selection-counter" class="font-display text-[4rem] font-bold leading-[1.04] text-gray-500 lg:text-heading-h2">
             выбрано <strong class="text-ink-primary">0</strong> из 3
@@ -176,10 +176,10 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
-  <script src="dialog.js?v=4"></script>
+  <script src="dialog.js?v=6"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=4"></script>
-  <script src="otp-input.js?v=4"></script>
+  <script src="donate.js?v=6"></script>
+  <script src="otp-input.js?v=6"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const MAX_SEATS = 3;
