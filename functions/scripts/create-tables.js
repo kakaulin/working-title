@@ -104,6 +104,7 @@ const STATEMENTS = [
         otp_expires_at Timestamp,
         otp_attempts Int32 DEFAULT 0,
         reminder_sent_at Timestamp,
+        feedback_sent_at Timestamp,
         session_id Utf8,
         created_at Timestamp,
         updated_at Timestamp,

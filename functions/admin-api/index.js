@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
-const { renderTemplate, escapeHtml } = require('../mail');
+const { renderTemplate, escapeHtml, hallLabel } = require('../mail');
 
 const SITE_TIMEZONE = process.env.SITE_TIMEZONE || 'Asia/Novosibirsk';
 
@@ -174,7 +174,7 @@ const LIST_HALLS = `
 
 const SELECT_HALL = `
   DECLARE $id AS Utf8;
-  SELECT id FROM halls WHERE id = $id;
+  SELECT id, name, address FROM halls WHERE id = $id;
 `;
 
 const INSERT_HALL = `
@@ -398,10 +398,17 @@ async function updatePlay({ driver, event, id }) {
       }
 
       await (await session.execute({ text: UPDATE_PLAY, parameters: playParams({ ...input, id }, now) })).opFinished;
+
+      // Зал и адрес нужны в письме об изменении времени.
+      const [hall] = await readRows(
+        await session.execute({ text: SELECT_HALL, parameters: { $id: TypedValues.utf8(input.hall_id) } })
+      );
+
       return {
         play: { id, ...input },
         oldStartTime: existing.startTimeUtc,
         titleBefore: existing.title,
+        hall,
       };
     },
   });
@@ -429,6 +436,7 @@ async function updatePlay({ driver, event, id }) {
             PLAY_TITLE: escapeHtml(input.title),
             OLD_TIME: escapeHtml(formatDateTime(oldStart)),
             NEW_TIME: escapeHtml(formatDateTime(newStart)),
+            HALL: escapeHtml(hallLabel(outcome.hall)),
           }),
         });
         emailed += 1;

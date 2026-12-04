@@ -58,4 +58,13 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-module.exports = { renderTemplate, escapeHtml };
+// Зал для писем: «Основная сцена», ул. Ленина, 5. Адрес необязателен.
+function hallLabel(hall) {
+  if (!hall) {
+    return '';
+  }
+  const name = hall.name ? `«${hall.name}»` : '';
+  return [name, hall.address || ''].filter(Boolean).join(', ');
+}
+
+module.exports = { renderTemplate, escapeHtml, hallLabel };

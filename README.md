@@ -53,7 +53,7 @@ api-gateway.yaml        спецификация API Gateway
 functions/              Cloud Functions, общий package.json
   db.js                 подключение к YDB (getDriver)
   mail.js               рендер HTML-шаблонов писем + экранирование
-  templates/            otp.html, reminder.html, cancelled.html, play_cancelled.html, play_changed.html, ticket.html
+  templates/            otp.html, reminder.html, cancelled.html, play_cancelled.html, play_changed.html, ticket.html, feedback.html
   deploy.ps1            сборка плоских zip-архивов (лимит CLI 3.5 МБ)
   hold/ plays/ book/ confirm/ cancel/ cleanup/ reminder/ admin-auth/ admin-api/
   scripts/
@@ -153,9 +153,11 @@ yc serverless api-gateway update --name theatre-api --spec ../api-gateway.yaml
 ## Расписание
 
 - `cleanup` — таймер каждые 5 минут, отменяет просроченные холды.
-- `reminder` — таймер каждый час, письма о спектаклях через 23–24 часа, со ссылкой на отмену.
-  Повторная отправка исключена колонкой `bookings.reminder_sent_at`: она ставится после успешной отправки,
-  а при ошибке SMTP остаётся пустой, чтобы следующая попытка отправила письмо.
+- `reminder` — таймер каждые 5 минут: напоминание о спектакле за 23–24 часа со ссылкой на отмену и письмо
+  «Как вам спектакль?» через 2 часа после начала (плюс запас до 24 часов, чтобы пережить сбой таймера).
+  Повторная отправка исключена колонками `bookings.reminder_sent_at` и `bookings.feedback_sent_at`: они
+  ставятся после успешной отправки, а при ошибке SMTP остаются пустыми, чтобы следующая попытка отправила письмо.
+  Для старой базы новую колонку добавляет `scripts/migrate-feedback.js`.
 
 ## GitHub Pages
 

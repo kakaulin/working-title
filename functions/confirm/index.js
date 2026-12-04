@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const nodemailer = require('nodemailer');
 const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
-const { renderTemplate, escapeHtml } = require('../mail');
+const { renderTemplate, escapeHtml, hallLabel } = require('../mail');
 const { buildSeatsTable } = require('../mail-seats');
 
 const MAX_CONFIRMED_PER_PLAY = 3;
@@ -28,7 +28,7 @@ const SELECT_TICKET_PLAY = `
 
 const SELECT_HALL = `
   DECLARE $hall_id AS Utf8;
-  SELECT id, name, grid_cols, grid_rows FROM halls WHERE id = $hall_id;
+  SELECT id, name, address, grid_cols, grid_rows FROM halls WHERE id = $hall_id;
 `;
 
 const SELECT_ZONES = `
@@ -323,6 +323,7 @@ async function sendTicketEmail(driver, input, confirmedBookings = []) {
       PLAY_TITLE: escapeHtml(data.play.title),
       DATE: escapeHtml(formatDate(start)),
       TIME: escapeHtml(formatTime(start)),
+      HALL: escapeHtml(hallLabel(data.hall)),
       SEATS_TABLE: seatsTable,
       CANCEL_LINK: escapeHtml(cancelLink),
     }),
