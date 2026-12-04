@@ -2,22 +2,25 @@ const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
 
 const SELECT_FUTURE_PLAYS = `
-  SELECT id, title, description, poster_url, start_time_utc, duration_minutes, hall_id
-  FROM plays
-  WHERE start_time_utc > CurrentUtcTimestamp()
-  ORDER BY start_time_utc;
+  SELECT p.id AS id, p.title AS title, p.event_type AS event_type, p.genre AS genre,
+         p.description AS description, p.poster_url AS poster_url, p.start_time_utc AS start_time_utc,
+         p.duration_minutes AS duration_minutes, p.hall_id AS hall_id, h.name AS hall_name
+  FROM plays AS p
+  LEFT JOIN halls AS h ON p.hall_id = h.id
+  WHERE p.start_time_utc > CurrentUtcTimestamp()
+  ORDER BY p.start_time_utc;
 `;
 
 const SELECT_PLAY = `
   DECLARE $play_id AS Utf8;
-  SELECT id, title, description, poster_url, start_time_utc, duration_minutes, hall_id
+  SELECT id, title, event_type, genre, description, poster_url, start_time_utc, duration_minutes, hall_id
   FROM plays
   WHERE id = $play_id;
 `;
 
 const SELECT_HALL = `
   DECLARE $hall_id AS Utf8;
-  SELECT id, name, grid_cols, grid_rows FROM halls WHERE id = $hall_id;
+  SELECT id, name, address, grid_cols, grid_rows FROM halls WHERE id = $hall_id;
 `;
 
 const SELECT_CHAIRS = `
@@ -139,11 +142,14 @@ function toPlay(row) {
   return {
     id: row.id,
     title: row.title,
+    event_type: row.eventType || '',
+    genre: row.genre || '',
     description: row.description,
     poster_url: row.posterUrl,
     start_time_utc: toIso(row.startTimeUtc),
     duration_minutes: row.durationMinutes,
     hall_id: row.hallId,
+    hall_name: row.hallName || null,
   };
 }
 
@@ -151,6 +157,7 @@ function toHall(row) {
   return {
     id: row.id,
     name: row.name,
+    address: row.address || '',
     grid_cols: Number(row.gridCols),
     grid_rows: Number(row.gridRows),
   };

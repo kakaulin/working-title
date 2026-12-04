@@ -672,6 +672,10 @@ components:
           type: string
         title:
           type: string
+        event_type:
+          type: string
+        genre:
+          type: string
         description:
           type: string
         poster_url:
@@ -689,6 +693,8 @@ components:
         id:
           type: string
         name:
+          type: string
+        address:
           type: string
         grid_cols:
           type: integer
@@ -821,6 +827,10 @@ components:
       properties:
         title:
           type: string
+        event_type:
+          type: string
+        genre:
+          type: string
         description:
           type: string
         poster_url:
@@ -892,6 +902,8 @@ components:
           type: string
         name:
           type: string
+        address:
+          type: string
         grid_cols:
           type: integer
         grid_rows:
@@ -901,6 +913,8 @@ components:
       required: [name]
       properties:
         name:
+          type: string
+        address:
           type: string
         grid_cols:
           type: integer

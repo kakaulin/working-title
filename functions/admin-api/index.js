@@ -8,14 +8,14 @@ const { renderTemplate, escapeHtml } = require('../mail');
 const SITE_TIMEZONE = process.env.SITE_TIMEZONE || 'Asia/Novosibirsk';
 
 const LIST_PLAYS = `
-  SELECT id, title, description, poster_url, start_time_utc, duration_minutes, hall_id
+  SELECT id, title, event_type, genre, description, poster_url, start_time_utc, duration_minutes, hall_id
   FROM plays
   ORDER BY start_time_utc DESC;
 `;
 
 const SELECT_PLAY = `
   DECLARE $id AS Utf8;
-  SELECT id, hall_id, title, start_time_utc FROM plays WHERE id = $id;
+  SELECT id, hall_id, title, event_type, genre, start_time_utc FROM plays WHERE id = $id;
 `;
 
 const LIST_CONFIRMED_BOOKINGS = `
@@ -62,6 +62,8 @@ const SELECT_ACTIVE_BOOKING_FOR_PLAY = `
 const INSERT_PLAY = `
   DECLARE $id AS Utf8;
   DECLARE $title AS Utf8;
+  DECLARE $event_type AS Utf8;
+  DECLARE $genre AS Utf8;
   DECLARE $description AS Utf8;
   DECLARE $poster_url AS Utf8;
   DECLARE $start_time_utc AS Timestamp;
@@ -69,13 +71,15 @@ const INSERT_PLAY = `
   DECLARE $hall_id AS Utf8;
   DECLARE $now AS Timestamp;
 
-  UPSERT INTO plays (id, title, description, poster_url, start_time_utc, duration_minutes, hall_id, created_at, updated_at)
-  VALUES ($id, $title, $description, $poster_url, $start_time_utc, $duration_minutes, $hall_id, $now, $now);
+  UPSERT INTO plays (id, title, event_type, genre, description, poster_url, start_time_utc, duration_minutes, hall_id, created_at, updated_at)
+  VALUES ($id, $title, $event_type, $genre, $description, $poster_url, $start_time_utc, $duration_minutes, $hall_id, $now, $now);
 `;
 
 const UPDATE_PLAY = `
   DECLARE $id AS Utf8;
   DECLARE $title AS Utf8;
+  DECLARE $event_type AS Utf8;
+  DECLARE $genre AS Utf8;
   DECLARE $description AS Utf8;
   DECLARE $poster_url AS Utf8;
   DECLARE $start_time_utc AS Timestamp;
@@ -84,8 +88,8 @@ const UPDATE_PLAY = `
   DECLARE $now AS Timestamp;
 
   UPDATE plays
-  SET title = $title, description = $description, poster_url = $poster_url,
-      start_time_utc = $start_time_utc, duration_minutes = $duration_minutes,
+  SET title = $title, event_type = $event_type, genre = $genre, description = $description,
+      poster_url = $poster_url, start_time_utc = $start_time_utc, duration_minutes = $duration_minutes,
       hall_id = $hall_id, updated_at = $now
   WHERE id = $id;
 `;
@@ -165,7 +169,7 @@ const CANCEL_BOOKING = `
 `;
 
 const LIST_HALLS = `
-  SELECT id, name, grid_cols, grid_rows FROM halls ORDER BY name;
+  SELECT id, name, address, grid_cols, grid_rows FROM halls ORDER BY name;
 `;
 
 const SELECT_HALL = `
@@ -176,23 +180,25 @@ const SELECT_HALL = `
 const INSERT_HALL = `
   DECLARE $id AS Utf8;
   DECLARE $name AS Utf8;
+  DECLARE $address AS Utf8;
   DECLARE $grid_cols AS Int32;
   DECLARE $grid_rows AS Int32;
   DECLARE $now AS Timestamp;
 
-  UPSERT INTO halls (id, name, grid_cols, grid_rows, created_at, updated_at)
-  VALUES ($id, $name, $grid_cols, $grid_rows, $now, $now);
+  UPSERT INTO halls (id, name, address, grid_cols, grid_rows, created_at, updated_at)
+  VALUES ($id, $name, $address, $grid_cols, $grid_rows, $now, $now);
 `;
 
 const UPDATE_HALL = `
   DECLARE $id AS Utf8;
   DECLARE $name AS Utf8;
+  DECLARE $address AS Utf8;
   DECLARE $grid_cols AS Int32;
   DECLARE $grid_rows AS Int32;
   DECLARE $now AS Timestamp;
 
   UPDATE halls
-  SET name = $name, grid_cols = $grid_cols, grid_rows = $grid_rows, updated_at = $now
+  SET name = $name, address = $address, grid_cols = $grid_cols, grid_rows = $grid_rows, updated_at = $now
   WHERE id = $id;
 `;
 
@@ -966,6 +972,8 @@ function parsePlayInput(body) {
 
   return {
     title,
+    event_type: typeof body.event_type === 'string' ? body.event_type.trim() : '',
+    genre: typeof body.genre === 'string' ? body.genre.trim() : '',
     description: typeof body.description === 'string' ? body.description : '',
     poster_url: typeof body.poster_url === 'string' ? body.poster_url : '',
     start_time_utc: start.toISOString(),
@@ -989,7 +997,12 @@ function parseHallInput(body) {
     throw httpError(400, 'INVALID_INPUT', 'Поле grid_rows должно быть целым числом от 1 до 100');
   }
 
-  return { name, grid_cols: gridCols, grid_rows: gridRows };
+  return {
+    name,
+    address: typeof body.address === 'string' ? body.address.trim() : '',
+    grid_cols: gridCols,
+    grid_rows: gridRows,
+  };
 }
 
 function parseChairsInput(body) {
@@ -1098,6 +1111,8 @@ function playParams(play, now) {
   return {
     $id: TypedValues.utf8(play.id),
     $title: TypedValues.utf8(play.title),
+    $event_type: TypedValues.utf8(play.event_type || ''),
+    $genre: TypedValues.utf8(play.genre || ''),
     $description: TypedValues.utf8(play.description || ''),
     $poster_url: TypedValues.utf8(play.poster_url || ''),
     $start_time_utc: TypedValues.timestamp(new Date(play.start_time_utc)),
@@ -1111,6 +1126,7 @@ function hallParams(hall, now) {
   return {
     $id: TypedValues.utf8(hall.id),
     $name: TypedValues.utf8(hall.name),
+    $address: TypedValues.utf8(hall.address || ''),
     $grid_cols: TypedValues.int32(hall.grid_cols),
     $grid_rows: TypedValues.int32(hall.grid_rows),
     $now: TypedValues.timestamp(now),
@@ -1122,6 +1138,8 @@ function toPlay(row) {
   return {
     id: row.id,
     title: row.title,
+    event_type: row.eventType || '',
+    genre: row.genre || '',
     description: row.description,
     poster_url: row.posterUrl,
     start_time_utc: toIso(row.startTimeUtc),
@@ -1134,6 +1152,7 @@ function toHall(row) {
   return {
     id: row.id,
     name: row.name,
+    address: row.address || '',
     grid_cols: Number(row.gridCols),
     grid_rows: Number(row.gridRows),
   };
@@ -1176,6 +1195,8 @@ function toPlayObject(play) {
   return {
     id: play.id,
     title: play.title,
+    event_type: play.event_type || '',
+    genre: play.genre || '',
     description: play.description,
     poster_url: play.poster_url,
     start_time_utc: play.start_time_utc,
@@ -1188,6 +1209,7 @@ function toHallObject(hall) {
   return {
     id: hall.id,
     name: hall.name,
+    address: hall.address || '',
     grid_cols: hall.grid_cols,
     grid_rows: hall.grid_rows,
   };

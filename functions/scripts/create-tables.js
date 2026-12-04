@@ -8,6 +8,7 @@ const STATEMENTS = [
       CREATE TABLE IF NOT EXISTS halls (
         id Utf8 NOT NULL,
         name Utf8,
+        address Utf8,
         grid_cols Int32 DEFAULT 30,
         grid_rows Int32 DEFAULT 20,
         created_at Timestamp,
@@ -73,6 +74,8 @@ const STATEMENTS = [
       CREATE TABLE IF NOT EXISTS plays (
         id Utf8 NOT NULL,
         title Utf8,
+        event_type Utf8,
+        genre Utf8,
         description Utf8,
         poster_url Utf8,
         start_time_utc Timestamp,

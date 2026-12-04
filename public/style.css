@@ -480,6 +480,10 @@ a {
   opacity: 1;
 }
 
+.play-item:hover .play-item__title {
+  color: var(--primary);
+}
+
 /* Ссылка на политику в футере: neutral/default → светлее на hover */
 .footer-policy-link {
   color: #797979;

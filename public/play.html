@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=9">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="tailwind.css?v=10">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -54,7 +54,7 @@
           </p>
           <p class="mt-12 max-w-[453px] text-body-md text-ink-primary">
             На одну электронную почту можно забронировать не больше 3 билетов. Спектакль полностью бесплатен и пройдёт
-            по адресу ул. Бориса Богаткова, 271.
+            по адресу <span id="hall-address">ул. Бориса Богаткова, 271</span>.
           </p>
           <p id="hold-timer" class="timer mt-16" hidden></p>
           <p id="alert" class="alert mt-16" role="status" aria-live="polite" hidden></p>
@@ -176,10 +176,10 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
-  <script src="dialog.js?v=9"></script>
+  <script src="dialog.js?v=10"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=9"></script>
-  <script src="otp-input.js?v=9"></script>
+  <script src="donate.js?v=10"></script>
+  <script src="otp-input.js?v=10"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const MAX_SEATS = 3;
@@ -203,6 +203,7 @@
       map: el('hall-map'),
       status: el('hall-status'),
       info: el('hall-info'),
+      hallAddress: el('hall-address'),
       counter: el('selection-counter'),
       timer: el('hold-timer'),
       alert: el('alert'),
@@ -286,10 +287,10 @@
 
         document.title = `${play.title} — Рабочее название`;
         elements.title.textContent = play.title;
-        elements.meta.textContent = ['спектакль', `${play.duration_minutes} минут`]
+        elements.meta.textContent = [play.event_type || 'спектакль', play.genre, `${play.duration_minutes} минут`]
           .filter(Boolean)
           .join(' · ');
-        elements.when.innerHTML = `${formatDate(play.start_time_utc)} <span class="dot" aria-hidden="true"></span> центр «Продвижение»`;
+        elements.when.innerHTML = `${formatDate(play.start_time_utc)} <span class="dot" aria-hidden="true"></span> ${hall ? hall.name : ''}`;
         elements.description.textContent = play.description || '';
 
         if (play.poster_url) {
@@ -300,6 +301,9 @@
         }
 
         state.hall = hall;
+        if (hall && hall.address) {
+          elements.hallAddress.textContent = hall.address;
+        }
         state.chairs = chairs;
         state.zones = Array.isArray(zones) ? zones : [];
         state.taken = new Set(bookings.map((booking) => booking.chair_id));

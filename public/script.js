@@ -3,8 +3,6 @@ const API_BASE = window.API_BASE_URL;
 const grid = document.getElementById('plays');
 const statusEl = document.getElementById('status');
 
-const VENUE = 'центр «Продвижение»';
-
 function formatDate(iso) {
   const date = new Date(iso);
   const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -35,12 +33,12 @@ function createCard(play) {
   const meta = document.createElement('p');
   meta.className = 'text-caption-md font-bold uppercase tracking-wide text-gray-500';
   const duration = play.duration_minutes ? `${play.duration_minutes} минут` : '';
-  meta.textContent = ['спектакль', duration].filter(Boolean).join(' · ');
+  meta.textContent = [play.event_type || 'спектакль', play.genre, duration].filter(Boolean).join(' · ');
 
   const title = document.createElement('a');
   title.href = `play.html?id=${encodeURIComponent(play.id)}`;
   title.className =
-    'mt-8 block font-display text-[4rem] font-bold uppercase leading-[1.04] text-ink-primary hover:text-primary lg:text-heading-h2';
+    'play-item__title mt-8 block font-display text-[4rem] font-bold uppercase leading-[1.04] text-ink-primary lg:text-heading-h2';
   title.textContent = play.title;
 
   const description = document.createElement('p');
@@ -52,7 +50,7 @@ function createCard(play) {
   const time = document.createElement('time');
   time.dateTime = play.start_time_utc;
   time.textContent = formatDate(play.start_time_utc);
-  when.append(time, ' · ', VENUE);
+  when.append(time, ' · ', play.hall_name || '');
 
   body.append(meta, title, description, when);
   card.append(body);
