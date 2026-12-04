@@ -4,20 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Рабочее название — театр</title>
-  <link rel="stylesheet" href="tailwind.css?v=18">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="tailwind.css?v=19">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body class="home flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary lg:h-screen lg:min-h-0 lg:overflow-hidden">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
-    <a href="index.html" class="h-64 w-[132px] bg-gray-500" aria-label="Рабочее название — на главную"></a>
+    <a href="index.html" class="site-logo" aria-label="Рабочее название — на главную">
+      <span class="site-logo__title">Рабочее<br>название</span>
+      <span class="site-logo__subtitle">театральное сообщество</span>
+    </a>
     <nav class="flex items-start gap-24 pt-24" aria-label="Основная навигация">
       <a href="whats-on.html" class="text-headline-md font-medium text-ink-primary hover:text-primary">Афиша</a>
       <a href="about.html" class="text-headline-md font-medium text-ink-primary hover:text-primary">О нас</a>
     </nav>
   </header>
 
-  <main class="flex flex-1 items-center">
-    <section class="relative mx-auto mt-24 w-full max-w-content overflow-hidden px-16 lg:mt-0 lg:px-0">
+  <main class="relative flex flex-1 items-center overflow-hidden">
+    <img src="images/bg-working-title.png" alt="" class="home-bg-img" aria-hidden="true">
+    <section class="relative z-10 mx-auto mt-24 w-full max-w-content px-16 lg:mt-0 lg:px-0">
       <div class="flex w-full items-center justify-center px-24">
         <div class="flex w-full max-w-full flex-col items-center text-center">
           <h1 class="font-display text-[clamp(8rem,6.67vw,12.8rem)] font-medium leading-[0.91] text-ink-primary lg:whitespace-nowrap">
@@ -96,8 +100,8 @@
   <script src="config.js"></script>
   <script src="config.local.js"></script>
   <script src="sonner.js"></script>
-  <script src="dialog.js?v=18"></script>
+  <script src="dialog.js?v=19"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=18"></script>
+  <script src="donate.js?v=19"></script>
 </body>
 </html>

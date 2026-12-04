@@ -168,6 +168,53 @@ textarea {
   font-family: 'Golos UI', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* Логотип в хэдере: два текстовых блока */
+.site-logo {
+  display: grid;
+  gap: 2px;
+  color: #ffffff;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.site-logo:hover {
+  color: var(--primary);
+}
+
+.site-logo__title {
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 1.6rem;
+  line-height: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.016em;
+  text-transform: uppercase;
+}
+
+.site-logo__subtitle {
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.2rem;
+  font-weight: 500;
+  letter-spacing: 0.016em;
+}
+
+/* Фон главной: ширина сетки, по центру между хедером и футером,
+   ниже 1024px не сжимается, а обрезается по бокам */
+.home-bg-img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 100%;
+  min-width: 1024px;
+  max-width: 1408px;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 /* Ограничение ширины только для админки: у маркетинговых страниц свой контейнер. */
 body > main:not([class]) {
   max-width: 1408px;
