@@ -513,6 +513,26 @@ a {
   background: #2b2a29;
 }
 
+/* Постер карточки афиши: подсветка primary через blending color */
+.play-card__media {
+  position: relative;
+}
+
+.play-card__media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  mix-blend-mode: color;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.play-card:hover .play-card__media::after {
+  opacity: 1;
+}
+
 /* Ссылка на политику в футере: neutral/default → светлее на hover */
 .footer-policy-link {
   color: #797979;

@@ -14,10 +14,10 @@ function formatDate(iso) {
 
 function createCard(play) {
   const card = document.createElement('article');
-  card.className = 'mx-auto flex w-full max-w-[796px] flex-col gap-24 md:flex-row md:items-start';
+  card.className = 'play-card mx-auto flex w-full max-w-[796px] flex-col gap-24 md:flex-row md:items-start';
 
   const media = document.createElement('div');
-  media.className = 'h-[496px] w-full max-w-[334px] shrink-0 overflow-hidden bg-gray-500';
+  media.className = 'play-card__media h-[496px] w-full max-w-[334px] shrink-0 overflow-hidden bg-gray-500';
   const poster = document.createElement('img');
   poster.className = 'h-full w-full object-cover';
   poster.loading = 'lazy';
