@@ -169,7 +169,7 @@ textarea {
 }
 
 /* 1024–1415px: контент не должен прилипать к краям экрана */
-@media (min-width: 1024px) and (max-width: 1415px) {
+@media (min-width: 1024px) and (max-width: 1549px) {
   .max-w-content {
     padding-left: 64px;
     padding-right: 64px;
@@ -210,6 +210,7 @@ textarea {
    ниже 1024px не сжимается, а обрезается по бокам */
 .home-bg-img {
   position: absolute;
+  animation: bg-fade-in 2s ease forwards;
   top: 50%;
   left: 50%;
   z-index: 0;
@@ -256,6 +257,15 @@ textarea {
 @keyframes spinner-rotate {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes bg-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
