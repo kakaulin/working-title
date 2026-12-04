@@ -484,6 +484,29 @@ a {
   color: var(--primary);
 }
 
+/* Фото участников: постоянный primary-оверлей в режиме color */
+.team-photo {
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.team-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.team-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  mix-blend-mode: color;
+  pointer-events: none;
+}
+
 /* Ссылка на политику в футере: neutral/default → светлее на hover */
 .footer-policy-link {
   color: #797979;
