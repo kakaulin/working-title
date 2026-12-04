@@ -1,25 +1,25 @@
-/* Дизайн-токены shadcn/ui, тёмная тема, акцент — жёлтый. */
+/* Дизайн-токены из Figma Variables (brand + alias + mapped, тёмная тема). */
 :root {
-  --background: oklch(0.145 0.008 326);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: #fafaf9;
-  --primary: #f0b100;
-  --primary-foreground: #733e0a;
-  --secondary: #27272a;
-  --secondary-foreground: #fafaf9;
-  --muted: #27272a;
-  --muted-foreground: #a1a1aa;
-  --border: #27272a;
-  --ring: #f0b100;
-  --destructive: #ef4444;
-  --radius: 0.625rem;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #191919;
+  --card-foreground: #ffffff;
+  --primary: #ffe066;
+  --primary-foreground: #000000;
+  --secondary: #191919;
+  --secondary-foreground: #ffffff;
+  --muted: #191919;
+  --muted-foreground: #797979;
+  --border: #555552;
+  --ring: #ffe066;
+  --destructive: #ff3333;
+  --radius: 2px;
 
   /* Места на схеме зала */
-  --seat-free: #3f3f46;
-  --seat-free-stroke: #52525b;
-  --seat-taken: #ef4444;
-  --seat-selected: #f0b100;
+  --seat-free: #2b2a29;
+  --seat-free-stroke: #555552;
+  --seat-taken: #555552;
+  --seat-selected: #ffe066;
   --seat-label: #ffffff;
 
   color-scheme: dark;
@@ -157,37 +157,38 @@ textarea {
 }
 
 main {
-  max-width: 1100px;
+  max-width: 1408px;
   margin: 0 auto;
-  padding: 0 20px 60px;
+  padding: 0 64px 60px;
 }
 
 .site-header {
-  max-width: 1100px;
+  max-width: 1408px;
   margin: 0 auto;
-  padding: 24px 20px;
+  padding: 24px 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 .logo {
-  color: var(--primary);
+  color: var(--foreground);
+  font-family: 'Druk Cyr', 'Arial Black', system-ui, sans-serif;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-decoration: none;
-  text-transform: uppercase;
 }
 
 h1 {
-  font-size: 32px;
+  font-size: 36px;
   line-height: 1.15;
   margin: 8px 0 24px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 h2 {
-  font-size: 20px;
+  font-size: 24px;
   margin: 0 0 16px;
 }
 
@@ -265,14 +266,16 @@ a {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 18px;
+  height: 48px;
+  padding: 0 32px;
   background: var(--primary);
   color: var(--primary-foreground);
   border: 1px solid transparent;
   border-radius: var(--radius);
   font: inherit;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   cursor: pointer;
   text-decoration: none;
   transition: filter 0.15s ease, transform 0.05s ease;
@@ -303,23 +306,29 @@ a {
 
 .field label {
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .field input {
-  height: 40px;
-  padding: 0 12px;
-  background: var(--background);
+  height: 48px;
+  padding: 0 16px;
+  background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font: inherit;
+  font-size: 14px;
+}
+
+.field input::placeholder {
+  color: var(--muted-foreground);
 }
 
 .field input:focus {
   outline: none;
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 25%, transparent);
 }
 
 /* ---------- Страница спектакля ---------- */
@@ -459,10 +468,10 @@ a {
 }
 
 .seat--taken {
-  fill: #3f3f46;
+  fill: var(--seat-taken);
   stroke: transparent;
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 /* Место удерживается (HELD): тот же брендовый акцент, но темнее */
@@ -474,8 +483,16 @@ a {
 
 .seat--selected {
   fill: var(--seat-selected);
-  stroke: color-mix(in oklch, var(--seat-selected) 60%, black);
+  stroke: transparent;
   cursor: pointer;
+}
+
+.seat--selected + .seat__number {
+  fill: var(--primary-foreground);
+}
+
+.seat--free:hover + .seat__number {
+  fill: var(--primary-foreground);
 }
 
 .seat__number {
@@ -563,9 +580,9 @@ a {
 }
 
 .site-footer {
-  max-width: 1100px;
+  max-width: 1408px;
   margin: 0 auto;
-  padding: 24px 20px 40px;
+  padding: 24px 64px 40px;
   border-top: 1px solid var(--border);
   color: var(--muted-foreground);
   font-size: 14px;
@@ -584,7 +601,8 @@ a {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font: inherit;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease;
 }
@@ -667,7 +685,7 @@ a {
 
 .admin__form textarea {
   padding: 10px 12px;
-  background: var(--background);
+  background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -678,7 +696,6 @@ a {
 .admin__form textarea:focus {
   outline: none;
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 25%, transparent);
 }
 
 .admin__form .booking__summary > span:last-child {

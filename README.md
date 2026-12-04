@@ -34,10 +34,17 @@
 ```
 public/                 фронтенд (GitHub Pages)
   config.js             единственный адрес API
-  index.html            афиша
-  play.html             схема зала и бронирование с OTP
+  index.html            main: hero «Мы здесь — театр», кнопка → афиша
+  whats-on.html         афиша: спектакли идут друг за другом
+  about.html            о нас: описание проекта и участники сообщества
+  play.html             scheduled-event: спектакль, схема зала и бронирование с OTP
   admin.html            админка: спектакли, брони, залы, редактор схемы
-  cancel.html           страница отмены по токену из письма-напоминания
+  cancel.html           страница отмены по токену из письма
+  style.css             компоненты админки и схемы зала на CSS-переменных
+  tailwind.css          собранные Tailwind-утилиты (генерируется)
+  script.js             загрузка афиши
+src/tailwind.css        входной файл Tailwind (@tailwind-директивы)
+tailwind.config.js      дизайн-токены из Figma Variables
 api-gateway.yaml        спецификация API Gateway
 functions/              Cloud Functions, общий package.json
   db.js                 подключение к YDB (getDriver)
@@ -52,6 +59,24 @@ functions/              Cloud Functions, общий package.json
     seed.js             тестовые данные
 .github/workflows/      деплой public/ на GitHub Pages
 ```
+
+## Дизайн-токены и Tailwind
+
+Токены перенесены из Figma Variables (коллекции `brand`, `alias`, `mapped`, `responsive`):
+
+- палитра: `yellow`/`gray`/`green`/`red`/`orange` 100–900, `black`, `white`;
+- семантика: `neutral`, `primary`, `secondary`, `success`, `error`, `warning`, `info`; маппинг тёмной темы — `surface`, `line`, `ink`, `icon` (`bg-surface-page`, `text-ink-primary`, `border-line-default`, `bg-primary`);
+- шкалы `spacing` (0…64 + 3xs…3xl), `borderRadius` (none…full), `borderWidth` (hairline…thick), `fontSize`/`lineHeight` (`heading-h1`, `lead-md`, `body-sm`, …), `fontFamily` (`sans` — Golos UI, `display` — Druk Cyr), `letterSpacing.wide = 1.6px`;
+- контейнер `max-w-content` = 1408px.
+
+Сборка утилит (нужна после новых классов в HTML/JS; готовый `public/tailwind.css` коммитится):
+
+```powershell
+npm install
+npm run build:css     # tailwindcss -i src/tailwind.css -o public/tailwind.css --minify
+```
+
+Компоненты на CSS-переменных (`style.css`) используют те же значения токенов — админка и схема зала подчинены новой палитре, скруглениям 2px и шрифтам Druk/Golos.
 
 ## Запуск локально
 

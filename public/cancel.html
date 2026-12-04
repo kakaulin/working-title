@@ -1,23 +1,30 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Отмена брони — Рабочее название</title>
+  <link rel="stylesheet" href="tailwind.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <header class="site-header">
-    <a class="logo" href="index.html">Рабочее название</a>
+<body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
+  <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
+    <a href="index.html" class="h-64 w-[132px] bg-gray-500" aria-label="Рабочее название — на главную"></a>
+    <nav class="flex items-start gap-24 pt-24" aria-label="Основная навигация">
+      <a href="whats-on.html" class="text-headline-md font-medium text-ink-primary hover:text-primary">Афиша</a>
+      <a href="about.html" class="text-headline-md font-medium text-ink-primary hover:text-primary">О нас</a>
+    </nav>
   </header>
 
-  <main>
-    <h1>Отмена брони</h1>
-    <p id="status" class="status">Проверяем токен…</p>
-    <p><a class="back" href="index.html">← К афише</a></p>
+  <main class="mx-auto w-full max-w-content flex-1 px-16 pt-48 lg:px-0">
+    <h1 class="font-display text-heading-h2 font-medium">Отмена брони</h1>
+    <p id="status" class="status mt-16 text-lead-md">Проверяем токен…</p>
+    <p class="mt-24"><a class="back" href="whats-on.html">← К афише</a></p>
   </main>
 
-  <footer class="site-footer">Театр «Рабочее название»</footer>
+  <footer class="mx-auto w-full max-w-content border-t border-line-default px-16 pb-48 pt-24 text-caption-lg text-ink-body lg:px-0">
+    Театр «Рабочее название»
+  </footer>
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>

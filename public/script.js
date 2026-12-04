@@ -3,43 +3,67 @@ const API_BASE = window.API_BASE_URL;
 const grid = document.getElementById('plays');
 const statusEl = document.getElementById('status');
 
+const VENUE = 'центр «Продвижение»';
+
 function formatDate(iso) {
-  return new Date(iso).toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' });
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const day = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  return `${time}, ${day}`;
 }
 
 function createCard(play) {
   const card = document.createElement('article');
-  card.className = 'play-card';
+  card.className = 'flex flex-col gap-24 md:flex-row';
 
+  const media = document.createElement('div');
+  media.className = 'h-[496px] w-full max-w-[334px] shrink-0 overflow-hidden bg-gray-500';
+  const poster = document.createElement('img');
+  poster.className = 'h-full w-full object-cover';
+  poster.loading = 'lazy';
+  poster.alt = play.title;
+  poster.addEventListener('error', () => poster.remove());
   if (play.poster_url) {
-    const poster = document.createElement('img');
-    poster.className = 'play-card__poster';
     poster.src = play.poster_url;
-    poster.alt = play.title;
-    // Постеры ещё не загружены в репозиторий: битую картинку просто прячем.
-    poster.addEventListener('error', () => poster.remove());
-    card.append(poster);
+    media.append(poster);
   }
+  card.append(media);
 
   const body = document.createElement('div');
-  body.className = 'play-card__body';
+  body.className = 'flex w-full max-w-[438px] flex-col';
 
-  const link = document.createElement('a');
-  link.className = 'play-card__title';
-  link.href = `play.html?id=${encodeURIComponent(play.id)}`;
-  link.textContent = play.title;
+  const meta = document.createElement('p');
+  meta.className = 'text-caption-md font-bold uppercase tracking-wide text-gray-500';
+  const duration = play.duration_minutes ? `${play.duration_minutes} минут` : '';
+  meta.textContent = ['спектакль', duration].filter(Boolean).join(' · ');
 
-  const date = document.createElement('time');
-  date.className = 'play-card__date';
-  date.dateTime = play.start_time_utc;
-  date.textContent = formatDate(play.start_time_utc);
+  const title = document.createElement('a');
+  title.href = `play.html?id=${encodeURIComponent(play.id)}`;
+  title.className =
+    'mt-8 block font-display text-[40px] font-bold leading-[1.04] text-ink-primary hover:text-primary lg:text-heading-h2';
+  title.textContent = play.title;
 
-  body.append(link, date);
+  const description = document.createElement('p');
+  description.className = 'mt-16 max-w-[389px] text-lead-sm text-ink-primary';
+  description.textContent = play.description || 'Описание скоро появится';
+
+  const when = document.createElement('p');
+  when.className = 'mt-16 text-overline-md font-bold tracking-wide text-ink-primary';
+  const time = document.createElement('time');
+  time.dateTime = play.start_time_utc;
+  time.textContent = formatDate(play.start_time_utc);
+  when.append(time, ' · ', VENUE);
+
+  body.append(meta, title, description, when);
   card.append(body);
   return card;
 }
 
 async function loadPlays() {
+  if (!grid || !statusEl) {
+    return;
+  }
+
   try {
     const response = await fetch(`${API_BASE}/plays`);
     if (!response.ok) {
