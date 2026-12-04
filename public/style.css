@@ -156,7 +156,8 @@ textarea {
   font-family: 'Golos UI', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-main {
+/* Ограничение ширины только для админки: у маркетинговых страниц свой контейнер. */
+body > main:not([class]) {
   max-width: 1408px;
   margin: 0 auto;
   padding: 0 64px 60px;
