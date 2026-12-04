@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>О нас — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="tailwind.css?v=3">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -109,11 +109,11 @@
             Подпишитесь на анонсы спектаклей и других событий. Это один из способов оставаться с нами на связи.
             <a href="privacy.html" class="footer-policy-link">Политика обработки персональных данных</a>
           </p>
-          <div class="subscribe mt-16 w-[280px]">
+          <div class="input-group mt-16 w-[280px]" data-slot="input-group" role="group">
             <label for="footer-email" class="sr-only">Ваш имейл</label>
             <input id="footer-email" type="email" autocomplete="email" placeholder="Ваш имейл"
-                   class="h-48 w-full border border-line-default bg-surface-default pl-16 pr-[56px] text-caption-lg text-ink-primary placeholder:text-ink-body focus:outline-none">
-            <button type="button" aria-label="Подписаться" class="subscribe-button">
+                   data-slot="input-group-control" class="input-group__input">
+            <div class="input-group__addon" data-slot="input-group-addon" data-align="inline-end"><button type="button" aria-label="Подписаться" class="input-group__button">
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                    class="lucide lucide-move-right" aria-hidden="true">
@@ -122,6 +122,7 @@
               </svg>
             </button>
           </div>
+        </div>
         </div>
 
         <div>
@@ -159,8 +160,8 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
-  <script src="dialog.js"></script>
+  <script src="dialog.js?v=3"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js"></script>
+  <script src="donate.js?v=3"></script>
 </body>
 </html>
