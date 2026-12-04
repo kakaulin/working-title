@@ -21,37 +21,50 @@ const CANCEL_BOOKING = `
 
 module.exports.handler = async (event, context) => {
   try {
-    const token = parseToken(event);
+    const tokens = parseTokens(event);
     const driver = await getDriver();
     const now = new Date();
 
     const outcome = await driver.queryClient.doTx({
       fn: async (session) => {
-        const [booking] = await readRows(
-          await session.execute({ text: SELECT_BY_TOKEN, parameters: { $token: TypedValues.utf8(token) } })
-        );
+        let count = 0;
+        let notify = null;
+        let found = false;
 
-        if (!booking) {
+        for (const token of tokens) {
+          const [booking] = await readRows(
+            await session.execute({ text: SELECT_BY_TOKEN, parameters: { $token: TypedValues.utf8(token) } })
+          );
+          if (!booking) {
+            continue;
+          }
+          found = true;
+          if (booking.status === 'CANCELLED') {
+            continue;
+          }
+
+          await (
+            await session.execute({
+              text: CANCEL_BOOKING,
+              parameters: { $id: TypedValues.utf8(booking.id), $now: TypedValues.timestamp(now) },
+            })
+          ).opFinished;
+
+          count += 1;
+          // Одно письмо на всю отмену, а не по одному на каждое место.
+          if (!notify) {
+            notify = {
+              email: booking.email || '',
+              first_name: booking.firstName || '',
+              title: booking.title || '',
+            };
+          }
+        }
+
+        if (!found) {
           return { error: { statusCode: 404, code: 'BOOKING_NOT_FOUND', message: 'Бронь не найдена' } };
         }
-        if (booking.status === 'CANCELLED') {
-          return { booking_id: booking.id, cancelled: true, already: true };
-        }
-
-        await (
-          await session.execute({
-            text: CANCEL_BOOKING,
-            parameters: { $id: TypedValues.utf8(booking.id), $now: TypedValues.timestamp(now) },
-          })
-        ).opFinished;
-
-        return {
-          booking_id: booking.id,
-          cancelled: true,
-          email: booking.email || '',
-          first_name: booking.firstName || '',
-          title: booking.title || '',
-        };
+        return { count, notify };
       },
     });
 
@@ -60,16 +73,16 @@ module.exports.handler = async (event, context) => {
     }
 
     // Письмо шлём только при реальной отмене и только если есть email (админ-брони без почты).
-    if (!outcome.already && outcome.email) {
+    if (outcome.count > 0 && outcome.notify && outcome.notify.email) {
       try {
         await getTransport().sendMail({
           from: process.env.SMTP_FROM,
-          to: outcome.email,
+          to: outcome.notify.email,
           subject: 'Бронь отменена',
-          text: `Здравствуйте, ${outcome.first_name || ''}! Ваша бронь на спектакль «${outcome.title}» отменена.`,
+          text: `Здравствуйте, ${outcome.notify.first_name || ''}! Ваша бронь на спектакль «${outcome.notify.title}» отменена.`,
           html: renderTemplate('cancelled', {
-            NAME: escapeHtml(outcome.first_name || 'гость'),
-            PLAY_TITLE: escapeHtml(outcome.title),
+            NAME: escapeHtml(outcome.notify.first_name || 'гость'),
+            PLAY_TITLE: escapeHtml(outcome.notify.title),
           }),
         });
       } catch (error) {
@@ -77,7 +90,7 @@ module.exports.handler = async (event, context) => {
       }
     }
 
-    return respond(200, { booking_id: outcome.booking_id, cancelled: true, notified: Boolean(!outcome.already && outcome.email) });
+    return respond(200, { cancelled: outcome.count > 0, count: outcome.count, notified: Boolean(outcome.count > 0 && outcome.notify && outcome.notify.email) });
   } catch (error) {
     if (error.statusCode) {
       return respond(error.statusCode, { code: error.code, message: error.message });
@@ -105,7 +118,7 @@ function getTransport() {
   return transport;
 }
 
-function parseToken(event) {
+function parseTokens(event) {
   const raw = event.isBase64Encoded
     ? Buffer.from(event.body || '', 'base64').toString('utf8')
     : event.body;
@@ -117,11 +130,16 @@ function parseToken(event) {
     throw httpError(400, 'INVALID_JSON', 'Тело запроса должно быть JSON');
   }
 
-  const token = typeof body.token === 'string' ? body.token.trim() : '';
-  if (!token) {
+  const list = Array.isArray(body.tokens) ? body.tokens : [];
+  if (typeof body.token === 'string') {
+    list.push(body.token);
+  }
+
+  const tokens = [...new Set(list.map((token) => (typeof token === 'string' ? token.trim() : '')).filter(Boolean))];
+  if (tokens.length === 0) {
     throw httpError(400, 'INVALID_INPUT', 'Поле token обязательно');
   }
-  return token;
+  return tokens;
 }
 
 function httpError(statusCode, code, message) {

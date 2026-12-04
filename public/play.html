@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=16">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="tailwind.css?v=18">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -177,10 +177,10 @@
   <script src="config.js"></script>
   <script src="config.local.js"></script>
   <script src="sonner.js"></script>
-  <script src="dialog.js?v=16"></script>
+  <script src="dialog.js?v=18"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=16"></script>
-  <script src="otp-input.js?v=16"></script>
+  <script src="donate.js?v=18"></script>
+  <script src="otp-input.js?v=18"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const MAX_SEATS = 3;
@@ -766,9 +766,8 @@
       }
       elements.cancelButton.disabled = true;
       try {
-        for (const token of state.cancelTokens) {
-          await postJson('/cancel', { token });
-        }
+        // Один запрос на все места — сервер отправит одно письмо на всю отмену.
+        await postJson('/cancel', { token: state.cancelTokens[0], tokens: state.cancelTokens });
         state.cancelTokens = [];
         elements.doneBlock.hidden = true;
         elements.form.hidden = false;

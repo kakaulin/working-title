@@ -2,6 +2,7 @@ const nodemailer = require('nodemailer');
 const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
 const { renderTemplate, escapeHtml } = require('../mail');
+const { buildSeatsTable } = require('../mail-seats');
 
 const WINDOW_START_HOURS = 23;
 const WINDOW_END_HOURS = 24;
@@ -17,7 +18,9 @@ const SELECT_REMINDERS = `
          b.first_name AS first_name,
          b.cancel_token AS cancel_token,
          b.play_id AS play_id,
+         b.chair_id AS chair_id,
          p.title AS title,
+         p.hall_id AS hall_id,
          p.start_time_utc AS start_time,
          c.number AS chair_number,
          c.label AS chair_label
@@ -28,6 +31,22 @@ const SELECT_REMINDERS = `
     AND b.reminder_sent_at IS NULL
     AND p.start_time_utc >= $from
     AND p.start_time_utc < $to;
+`;
+
+const SELECT_HALL = `
+  DECLARE $hall_id AS Utf8;
+  SELECT id, grid_cols, grid_rows FROM halls WHERE id = $hall_id;
+`;
+
+const SELECT_ZONES = `
+  DECLARE $hall_id AS Utf8;
+  SELECT id, label, color, grid_x, grid_y, width, height FROM zones WHERE hall_id = $hall_id;
+`;
+
+const SELECT_HALL_CHAIRS = `
+  DECLARE $hall_id AS Utf8;
+  SELECT id, number, label, grid_x, grid_y FROM chairs
+  WHERE hall_id = $hall_id AND is_deleted = false;
 `;
 
 const SELECT_CLAIM_STATE = `
@@ -83,7 +102,7 @@ module.exports.handler = async (event, context) => {
           to: group.email,
           subject: 'Ждём вас завтра в театре!',
           text: buildText(group),
-          html: buildHtml(group),
+          html: buildHtml(group, await loadScheme(driver, group)),
         });
         sent += 1;
       } catch (error) {
@@ -115,12 +134,14 @@ function groupByEmailAndPlay(rows) {
         playId: row.playId,
         title: row.title,
         startTime: row.startTime,
+        hallId: row.hallId,
         bookings: [],
       });
     }
     groups.get(key).bookings.push({
       bookingId: row.bookingId,
       cancelToken: row.cancelToken,
+      chairId: row.chairId,
       chairNumber: row.chairNumber,
       chairLabel: row.chairLabel,
     });
@@ -192,12 +213,39 @@ function buildText(group) {
   ].join('\n');
 }
 
-function buildHtml(group) {
+async function loadScheme(driver, group) {
+  if (!group.hallId) {
+    return null;
+  }
+  return driver.queryClient.do({
+    fn: async (session) => {
+      const [hall] = await readRows(
+        await session.execute({ text: SELECT_HALL, parameters: { $hall_id: TypedValues.utf8(group.hallId) } })
+      );
+      if (!hall) {
+        return null;
+      }
+      const zones = await readRows(
+        await session.execute({ text: SELECT_ZONES, parameters: { $hall_id: TypedValues.utf8(group.hallId) } })
+      );
+      const chairs = await readRows(
+        await session.execute({ text: SELECT_HALL_CHAIRS, parameters: { $hall_id: TypedValues.utf8(group.hallId) } })
+      );
+      return { hall, zones, chairs };
+    },
+  });
+}
+
+function buildHtml(group, scheme) {
+  const booked = new Set(group.bookings.map((booking) => booking.chairId).filter(Boolean));
+  const seatsTable = scheme ? buildSeatsTable(scheme.hall, scheme.zones, scheme.chairs, booked) : '';
+
   return renderTemplate('reminder', {
     NAME: escapeHtml(group.name || 'гость'),
     PLAY_TITLE: escapeHtml(group.title),
     DATE: escapeHtml(formatDate(group.startTime)),
     SEATS: escapeHtml(seatsOf(group)),
+    SEATS_TABLE: seatsTable,
     CANCEL_LINK: escapeHtml(cancelLinkOf(group)),
   });
 }

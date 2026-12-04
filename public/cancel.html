@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Отмена брони — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=16">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="tailwind.css?v=18">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -45,32 +45,22 @@
       }
 
       let cancelled = 0;
-      const errors = [];
+      try {
+        // Один запрос на все токены: одно письмо на всю отмену, а не на каждое место.
+        const response = await fetch(`${window.API_BASE_URL}/cancel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: tokens[0], tokens }),
+        });
+        const data = await response.json().catch(() => ({}));
 
-      for (const token of tokens) {
-        try {
-          const response = await fetch(`${window.API_BASE_URL}/cancel`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token }),
-          });
-          const data = await response.json().catch(() => ({}));
-
-          if (!response.ok) {
-            throw new Error(data.message || `HTTP ${response.status}`);
-          }
-          cancelled += 1;
-        } catch (error) {
-          errors.push(error.message);
+        if (!response.ok) {
+          throw new Error(data.message || `HTTP ${response.status}`);
         }
-      }
-
-      if (errors.length === 0) {
+        cancelled = Number(data.count) || tokens.length;
         statusEl.textContent = 'Бронь отменена. Жаль, что не увидимся!';
-      } else if (cancelled > 0) {
-        statusEl.textContent = `Отменено мест: ${cancelled}, не удалось: ${errors.join('; ')}`;
-      } else {
-        statusEl.textContent = `Не удалось отменить бронь: ${errors.join('; ')}`;
+      } catch (error) {
+        statusEl.textContent = `Не удалось отменить бронь: ${error.message}`;
       }
     }
 

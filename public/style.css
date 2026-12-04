@@ -498,14 +498,6 @@ a {
   object-fit: cover;
 }
 
-.team-photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--primary);
-  mix-blend-mode: saturation;
-  pointer-events: none;
-}
 
 /* Ссылка на политику в футере: neutral/default → светлее на hover */
 .footer-policy-link {
@@ -1323,7 +1315,7 @@ a {
 /* Главная: до 954px контент занимает 90vh, hero по центру */
 @media (max-width: 954px) {
   body.home > main {
-    min-height: 90vh;
+    min-height: 80vh;
   }
 }
 
@@ -1338,8 +1330,8 @@ a {
   }
 }
 
-/* Мобильный футер: блоки друг под другом по центру */
-@media (max-width: 767px) {
+/* Футер: до 954px блоки друг под другом по центру */
+@media (max-width: 954px) {
   .page-footer .footer-row,
   .page-footer .footer-group {
     flex-direction: column;
@@ -1364,13 +1356,30 @@ a {
   .page-footer .footer-block ul {
     align-items: center;
   }
+}
 
-  .page-footer .input-group {
+/* 640–954px: инпут и кнопка — 60% ширины экрана по центру */
+@media (min-width: 640px) and (max-width: 954px) {
+  .page-footer .input-group,
+  .page-footer .btn-donate {
+    width: 60vw;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .page-footer .btn-donate {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 639px) {
+  .page-footer .input-group,
+  .page-footer .btn-donate {
     width: 100%;
   }
 
   .page-footer .btn-donate {
-    width: 100%;
     justify-content: center;
   }
 }

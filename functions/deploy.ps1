@@ -19,6 +19,7 @@ foreach ($name in $Functions) {
     Copy-Item (Join-Path $root "$name\index.js") $stage
     Copy-Item (Join-Path $root 'db.js') $stage
     Copy-Item (Join-Path $root 'mail.js') $stage
+    Copy-Item (Join-Path $root 'mail-seats.js') $stage
     Copy-Item -Recurse (Join-Path $root 'templates') $stage
     Copy-Item (Join-Path $root 'package.json') $stage
     Copy-Item -Recurse (Join-Path $root 'node_modules') (Join-Path $stage 'node_modules')
