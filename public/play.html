@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=10">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="tailwind.css?v=11">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -32,7 +32,7 @@
 
       <p id="play-when" class="col-span-12 mt-48 font-display text-[3.2rem] font-bold uppercase leading-[1.04] text-ink-primary md:text-[4.8rem] lg:col-start-3 lg:col-span-8 lg:text-heading-h2"></p>
 
-      <section class="col-span-12 mt-24 lg:col-start-3 lg:col-span-8" aria-labelledby="hall-title">
+      <section class="col-span-12 lg:col-start-3 lg:col-span-8" aria-labelledby="hall-title">
         <h2 id="hall-title" class="sr-only">Схема зала</h2>
         <div class="mb-16 flex flex-wrap items-center justify-between gap-16">
           <div class="flex flex-wrap items-center gap-16 text-body-sm text-ink-body">
@@ -50,7 +50,7 @@
       <div class="col-span-12 mt-48 grid gap-48 md:grid-cols-[453px_334px] md:justify-between lg:col-start-3 lg:col-span-8">
         <div>
           <p id="selection-counter" class="font-display text-[4rem] font-bold uppercase leading-[1.04] text-gray-500 lg:text-heading-h2">
-            выбрано <strong>0</strong> из 3
+            места не выбраны
           </p>
           <p class="mt-12 max-w-[453px] text-body-md text-ink-primary">
             На одну электронную почту можно забронировать не больше 3 билетов. Спектакль полностью бесплатен и пройдёт
@@ -176,10 +176,10 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
-  <script src="dialog.js?v=10"></script>
+  <script src="dialog.js?v=11"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=10"></script>
-  <script src="otp-input.js?v=10"></script>
+  <script src="donate.js?v=11"></script>
+  <script src="otp-input.js?v=11"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const MAX_SEATS = 3;
@@ -294,7 +294,8 @@
         elements.description.textContent = play.description || '';
 
         if (play.poster_url) {
-          elements.poster.src = play.poster_url;
+          // GitHub Pages: /images/... уходит в корень домена, поэтому путь относительный.
+          elements.poster.src = play.poster_url.replace(/^\//, '');
           elements.poster.alt = play.title;
           elements.poster.hidden = false;
           elements.poster.addEventListener('error', () => elements.poster.remove(), { once: true });
@@ -398,15 +399,33 @@
       }
 
       elements.map.replaceChildren(svg);
+      fitHallLabels();
       const free = state.chairs.filter((chair) => !state.taken.has(chair.id)).length;
       elements.info.textContent = `Мест: ${state.chairs.length}, свободно: ${free}`;
     }
+
+    // SVG растягивается по контейнеру: компенсируем масштаб, чтобы подписи были
+    // того же размера, что и текст меню (18px), а не крупнее на маленьких сетках.
+    function fitHallLabels() {
+      const svg = elements.map.querySelector('svg');
+      if (!svg || !svg.viewBox.baseVal.width) return;
+      const rendered = elements.map.clientWidth || svg.viewBox.baseVal.width;
+      const scale = rendered / svg.viewBox.baseVal.width;
+      if (!Number.isFinite(scale) || scale <= 0) return;
+      const size = 18 / scale;
+      svg.querySelectorAll('.seat__number, .hall-zone__label').forEach((node) => {
+        node.style.fontSize = `${size}px`;
+      });
+    }
+
+    window.addEventListener('resize', fitHallLabels);
 
     /* ---------- выбор мест и состояние формы ---------- */
 
     function updateFormState() {
       const count = state.selected.size;
-      elements.counter.innerHTML = `выбрано <strong>${count}</strong> из ${MAX_SEATS}`;
+      const word = count === 1 ? 'место' : 'места';
+      elements.counter.textContent = count === 0 ? 'места не выбраны' : `выбрано ${count} ${word}`;
       elements.counter.classList.toggle('text-ink-primary', count > 0);
       elements.counter.classList.toggle('text-gray-500', count === 0);
 

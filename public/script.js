@@ -14,7 +14,11 @@ function createCard(play) {
   const card = document.createElement('article');
   card.className = 'play-item mx-auto flex w-full max-w-[796px] flex-col gap-24 md:flex-row md:items-start';
 
-  const media = document.createElement('div');
+  const playHref = `play.html?id=${encodeURIComponent(play.id)}`;
+
+  // Постер — тоже ссылка: кликабельна вся карточка.
+  const media = document.createElement('a');
+  media.href = playHref;
   media.className = 'play-item__media h-[496px] w-full max-w-[334px] shrink-0 overflow-hidden bg-gray-500';
   const poster = document.createElement('img');
   poster.className = 'h-full w-full object-cover';
@@ -22,7 +26,8 @@ function createCard(play) {
   poster.alt = play.title;
   poster.addEventListener('error', () => poster.remove());
   if (play.poster_url) {
-    poster.src = play.poster_url;
+    // На GitHub Pages относительный путь обязателен: /images/... указывает в корень домена.
+    poster.src = play.poster_url.replace(/^\//, '');
     media.append(poster);
   }
   card.append(media);
@@ -36,7 +41,7 @@ function createCard(play) {
   meta.textContent = [play.event_type || 'спектакль', play.genre, duration].filter(Boolean).join(' · ');
 
   const title = document.createElement('a');
-  title.href = `play.html?id=${encodeURIComponent(play.id)}`;
+  title.href = playHref;
   title.className =
     'play-item__title mt-8 block font-display text-[4rem] font-bold uppercase leading-[1.04] text-ink-primary lg:text-heading-h2';
   title.textContent = play.title;
