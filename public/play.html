@@ -25,12 +25,12 @@
 
         <div class="flex w-full max-w-[621px] flex-col gap-8">
           <p id="play-meta" class="text-overline-md font-bold uppercase tracking-wide text-ink-primary"></p>
-          <h1 id="play-title" class="font-display text-[48px] font-medium leading-[0.92] md:text-[96px] lg:text-heading-h1">Загрузка…</h1>
+          <h1 id="play-title" class="font-display text-[4.8rem] font-medium leading-[0.92] md:text-[9.6rem] lg:text-heading-h1">Загрузка…</h1>
           <p id="play-description" class="mt-16 text-lead-md font-medium text-ink-primary"></p>
         </div>
       </div>
 
-      <p id="play-when" class="mt-48 font-display text-[32px] font-bold uppercase leading-[1.04] text-ink-primary md:text-[48px] lg:text-heading-h2"></p>
+      <p id="play-when" class="mt-48 font-display text-[3.2rem] font-bold uppercase leading-[1.04] text-ink-primary md:text-[4.8rem] lg:text-heading-h2"></p>
 
       <section class="mt-24" aria-labelledby="hall-title">
         <h2 id="hall-title" class="sr-only">Схема зала</h2>
@@ -49,7 +49,7 @@
 
       <div class="mt-48 grid gap-48 md:grid-cols-[453px_334px]">
         <div>
-          <p id="selection-counter" class="font-display text-[40px] font-bold leading-[1.04] text-gray-500 lg:text-heading-h2">
+          <p id="selection-counter" class="font-display text-[4rem] font-bold leading-[1.04] text-gray-500 lg:text-heading-h2">
             выбрано <strong class="text-ink-primary">0</strong> из 3
           </p>
           <p class="mt-12 max-w-[453px] text-body-md text-ink-primary">
@@ -75,7 +75,7 @@
               <input id="email" name="email" type="email" autocomplete="email" placeholder="Ваш имейл" required>
             </div>
 
-            <button id="book-button" class="btn-primary mt-4 h-52 w-full max-w-[214px] px-48" type="submit" disabled>
+            <button id="book-button" class="btn-primary mt-4 h-[52px] w-full max-w-[214px] px-48" type="submit" disabled>
               Забронировать
             </button>
           </form>
@@ -96,13 +96,13 @@
           <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">Анонсы и новости сообщества</p>
           <p class="mt-8 text-caption-lg leading-[18px] text-ink-primary">
             Подпишитесь на анонсы спектаклей и других событий. Это один из способов оставаться с нами на связи.
-            <a href="privacy.html" class="text-ink-body underline transition-colors hover:text-gray-400">Политика обработки персональных данных</a>
+            <a href="privacy.html" class="footer-policy-link">Политика обработки персональных данных</a>
           </p>
-          <div class="mt-16 flex h-48 w-[280px] items-center border border-line-default bg-surface-default">
+          <div class="subscribe mt-16 flex h-48 w-[280px] items-center border border-line-default bg-surface-default">
             <label for="footer-email" class="sr-only">Ваш имейл</label>
             <input id="footer-email" type="email" autocomplete="email" placeholder="Ваш имейл"
                    class="h-full min-w-0 flex-1 bg-transparent px-16 text-caption-lg text-ink-primary placeholder:text-ink-body focus:outline-none">
-            <button type="button" aria-label="Подписаться" class="grid h-full w-[72px] place-items-center bg-gray-500 text-ink-on-action">
+            <button type="button" aria-label="Подписаться" class="subscribe-button grid h-full w-[72px] shrink-0 place-items-center bg-gray-500 text-ink-on-action">
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                    class="lucide lucide-move-right" aria-hidden="true">
@@ -127,7 +127,7 @@
             <li><a href="whats-on.html" class="text-ink-primary hover:text-primary">Афиша</a></li>
             
             <li><a href="about.html" class="text-ink-primary hover:text-primary">О нас</a></li>
-            <li><a href="#" class="text-ink-primary hover:text-primary">Вступить в сообщество</a></li>
+            <li><a href="https://vk.ru/samallensad" target="_blank" rel="noopener noreferrer" class="text-ink-primary hover:text-primary">Вступить в сообщество</a></li>
           </ul>
         </div>
       </div>
@@ -139,7 +139,7 @@
           поддержите нас на любую сумму
         </p>
         <button type="button"
-                class="mt-16 inline-flex h-48 items-center justify-center bg-gray-500 px-[40px] text-button-sm font-medium tracking-wide text-ink-primary">
+                class="btn-donate mt-16 inline-flex h-48 items-center justify-center bg-gray-500 px-[40px] text-button-sm font-medium tracking-wide text-ink-primary">
           поддержать сообщество
         </button>
       </div>

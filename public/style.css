@@ -31,6 +31,8 @@
 
 html {
   scrollbar-gutter: stable;
+  /* База 10px: 1rem = 10px, размеры текста задаются в rem. */
+  font-size: 10px;
 }
 
 /* ---------- Шрифты ---------- */
@@ -131,7 +133,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: 'Golos UI', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 16px;
+  font-size: 1.6rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -183,22 +185,22 @@ body > main:not([class]) {
 .logo {
   color: var(--foreground);
   font-family: 'Druk Cyr', 'Arial Black', system-ui, sans-serif;
-  font-size: 20px;
+  font-size: 2rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-decoration: none;
 }
 
 h1 {
-  font-size: 36px;
+  font-size: 3.6rem;
   line-height: 1.15;
   margin: 8px 0 24px;
   letter-spacing: -0.01em;
 }
 
 h2 {
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 2.4rem;
+  line-height: 2.8rem;
   letter-spacing: 0.02em;
   margin: 0 0 16px;
 }
@@ -256,7 +258,7 @@ a {
 
 .play-card__title {
   color: var(--card-foreground);
-  font-size: 18px;
+  font-size: 1.8rem;
   font-weight: 600;
   text-decoration: none;
 }
@@ -267,7 +269,7 @@ a {
 
 .play-card__date {
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 1.4rem;
 }
 
 /* ---------- Кнопки и поля ---------- */
@@ -284,7 +286,7 @@ a {
   border: 1px solid transparent;
   border-radius: var(--radius);
   font: inherit;
-  font-size: 14px;
+  font-size: 1.4rem;
   font-weight: 500;
   letter-spacing: 0.016em;
   cursor: pointer;
@@ -317,7 +319,7 @@ a {
 
 .field label {
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: 1.2rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -330,7 +332,7 @@ a {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font: inherit;
-  font-size: 14px;
+  font-size: 1.4rem;
 }
 
 .field input::placeholder {
@@ -383,42 +385,53 @@ a {
 }
 
 .legal h1 {
-  margin-bottom: 32px;
+  margin: 0 0 4.8rem;
+  font-family: 'Druk Cyr', 'Arial Black', system-ui, sans-serif;
+  font-size: clamp(4.8rem, 8vw, 12.8rem);
+  line-height: 0.91;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
+/* Раздел политики — текстовый стиль overline-md */
 .legal h2 {
-  margin: 32px 0 12px;
-  font-size: 24px;
-  line-height: 28px;
-  letter-spacing: 0.02em;
+  margin: 4.8rem 0 1.6rem;
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 1.6rem;
+  line-height: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.016em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }
 
 .legal p,
 .legal li {
-  margin: 0 0 12px;
-  font-size: 16px;
-  line-height: 22px;
+  margin: 0 0 2rem;
+  font-size: 1.6rem;
+  line-height: 2.2rem;
 }
 
 .legal ul {
-  margin: 0 0 16px;
-  padding-left: 24px;
+  margin: 0 0 2rem;
+  padding-left: 2.4rem;
 }
 
 .legal table {
   width: 100%;
   border-collapse: collapse;
-  margin: 16px 0 24px;
+  margin: 2rem 0 3.2rem;
 }
 
 .legal th,
 .legal td {
   border: 1px solid var(--border);
-  padding: 8px 12px;
+  padding: 1.2rem 1.6rem;
   text-align: left;
   vertical-align: top;
-  font-size: 14px;
-  line-height: 18px;
+  font-size: 1.6rem;
+  line-height: 2.2rem;
 }
 
 .legal th {
@@ -428,6 +441,43 @@ a {
 
 .legal a {
   color: var(--foreground);
+}
+
+/* Подписка в футере: иконка move-right */
+.subscribe-button {
+  color: #d4d4d1;
+  transition: color 0.15s ease;
+}
+
+.subscribe-button svg {
+  display: block;
+}
+
+.subscribe:has(input:not(:placeholder-shown)) .subscribe-button {
+  color: #ffffff;
+}
+
+/* Ссылка на политику в футере: neutral/default → светлее на hover */
+.footer-policy-link {
+  color: #797979;
+  text-decoration: underline;
+  transition: color 0.15s ease;
+}
+
+.footer-policy-link:hover {
+  color: #d4d4d1;
+}
+
+/* Донаты: при hover фон и текст темнее на два тона палитры neutral */
+.btn-donate {
+  background: #797979;
+  color: #ffffff;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-donate:hover {
+  background: #2b2a29;
+  color: #eae9e8;
 }
 
 /* ---------- Схема зала ---------- */
@@ -444,7 +494,7 @@ a {
   justify-content: space-between;
   margin-bottom: 12px;
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 1.4rem;
 }
 
 .hall__legend {
@@ -506,7 +556,7 @@ a {
 .hall-zone__label {
   fill: #18181b;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 1.5rem;
   font-weight: 600;
   pointer-events: none;
   user-select: none;
@@ -563,7 +613,7 @@ a {
 .seat__number {
   fill: var(--seat-label);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 1.2rem;
   font-weight: 600;
   text-anchor: middle;
   dominant-baseline: central;
@@ -608,7 +658,7 @@ a {
 
 .counter {
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 1.4rem;
 }
 
 .counter strong {
@@ -626,7 +676,7 @@ a {
   padding: 12px 14px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  font-size: 14px;
+  font-size: 1.4rem;
 }
 
 .alert[hidden] {
@@ -650,7 +700,7 @@ a {
   padding: 24px 64px 40px;
   border-top: 1px solid var(--border);
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 1.4rem;
 }
 
 /* ---------- Админка ---------- */
@@ -666,7 +716,7 @@ a {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font: inherit;
-  font-size: 14px;
+  font-size: 1.4rem;
   font-weight: 500;
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease;
@@ -705,7 +755,7 @@ a {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 1.4rem;
 }
 
 .table th,
@@ -729,7 +779,7 @@ a {
 .table td button {
   height: 30px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: 1.3rem;
 }
 
 .table td button + button {
@@ -883,7 +933,7 @@ a {
 .grid-zone__label {
   fill: #000000;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 1.3rem;
   font-weight: 600;
   pointer-events: none;
   user-select: none;
@@ -906,7 +956,7 @@ a {
 .grid-row__label {
   fill: #a1a1aa;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 1.3rem;
   font-weight: 700;
   pointer-events: none;
   user-select: none;
@@ -1021,8 +1071,8 @@ a {
 
 .modal__card p {
   margin: 0 0 20px;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 1.6rem;
+  line-height: 2.4rem;
 }
 
 .modal__actions {
@@ -1078,7 +1128,7 @@ a {
   caret-color: transparent;
   text-align: center;
   font: inherit;
-  font-size: 16px;
+  font-size: 1.6rem;
   opacity: 0.01;
 }
 
@@ -1086,7 +1136,7 @@ a {
   position: relative;
   z-index: 1;
   font-family: 'Golos UI', system-ui, sans-serif;
-  font-size: 17px;
+  font-size: 1.7rem;
   font-weight: 600;
   line-height: 1;
   color: var(--foreground);
@@ -1190,7 +1240,7 @@ select:focus {
   }
 
   h1 {
-    font-size: 26px;
+    font-size: 2.6rem;
   }
 
   .booking {

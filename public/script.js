@@ -40,7 +40,7 @@ function createCard(play) {
   const title = document.createElement('a');
   title.href = `play.html?id=${encodeURIComponent(play.id)}`;
   title.className =
-    'mt-8 block font-display text-[40px] font-bold uppercase leading-[1.04] text-ink-primary hover:text-primary lg:text-heading-h2';
+    'mt-8 block font-display text-[4rem] font-bold uppercase leading-[1.04] text-ink-primary hover:text-primary lg:text-heading-h2';
   title.textContent = play.title;
 
   const description = document.createElement('p');
