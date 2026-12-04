@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Спектакль — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=13">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="tailwind.css?v=14">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -17,8 +17,8 @@
   </header>
 
   <main class="flex-1">
-    <div class="mx-auto grid w-full max-w-content grid-cols-12 gap-24 px-16 pt-48 lg:px-0">
-      <div class="col-span-12 grid grid-cols-[40fr_60fr] items-start gap-24 lg:col-start-2 lg:col-span-10">
+    <div class="mx-auto grid w-full max-w-content grid-cols-12 gap-24 px-16 pt-24 md:pt-48 lg:px-0">
+      <div class="col-span-12 grid grid-cols-1 items-start gap-24 md:grid-cols-[40fr_60fr] lg:col-start-2 lg:col-span-10">
         <div class="relative aspect-[2000/2966] w-full overflow-hidden bg-gray-500">
           <img id="play-poster" class="h-full w-full object-cover" alt="" hidden>
         </div>
@@ -47,7 +47,7 @@
         <p id="hall-status" class="status mt-8"></p>
       </section>
 
-      <div class="col-span-12 mt-48 grid gap-48 md:grid-cols-[453px_334px] md:justify-between lg:col-start-3 lg:col-span-8">
+      <div class="col-span-12 mt-0 grid gap-24 md:mt-48 md:grid-cols-[453px_334px] md:justify-between md:gap-48 lg:col-start-3 lg:col-span-8">
         <div>
           <p id="selection-counter" class="font-display text-[4rem] font-bold uppercase leading-[1.04] text-gray-500 lg:text-heading-h2">
             места не выбраны
@@ -177,10 +177,10 @@
   <script src="config.js"></script>
   <script src="config.local.js"></script>
   <script src="sonner.js"></script>
-  <script src="dialog.js?v=13"></script>
+  <script src="dialog.js?v=14"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=13"></script>
-  <script src="otp-input.js?v=13"></script>
+  <script src="donate.js?v=14"></script>
+  <script src="otp-input.js?v=14"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const MAX_SEATS = 3;

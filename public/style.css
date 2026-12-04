@@ -1335,6 +1335,14 @@ a {
     text-align: center;
   }
 
+  .page-footer .footer-group > div {
+    text-align: center;
+  }
+
+  .page-footer .footer-group > div ul {
+    align-items: center;
+  }
+
   .page-footer .footer-block ul {
     align-items: center;
   }
