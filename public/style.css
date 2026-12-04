@@ -1044,42 +1044,195 @@ a {
   color: var(--destructive);
 }
 
-/* Модальное подтверждение */
-.modal {
+/* ---------- Dialog (анатомия shadcn/ui, без React) ---------- */
+
+.dialog {
   position: fixed;
   inset: 0;
   z-index: 80;
   display: grid;
   place-items: center;
-  padding: 20px;
-  background: rgb(0 0 0 / 0.6);
+  padding: 16px;
 }
 
-.modal[hidden] {
+.dialog[hidden] {
   display: none;
 }
 
-.modal__card {
+.dialog__overlay {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.5);
+  animation: dialog-fade-in 0.15s ease-out;
+}
+
+.dialog__content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 16px;
   width: 100%;
-  max-width: 420px;
+  max-width: 512px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
   padding: 24px;
   background: var(--card);
+  color: var(--card-foreground);
   border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 48px rgb(0 0 0 / 0.5);
+  animation: dialog-in 0.15s ease-out;
+}
+
+.dialog__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: var(--foreground);
+  border: 0;
   border-radius: var(--radius);
-  box-shadow: 0 24px 48px rgb(0 0 0 / 0.6);
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
 }
 
-.modal__card p {
-  margin: 0 0 20px;
-  font-size: 1.6rem;
+.dialog__close:hover {
+  opacity: 1;
+}
+
+.dialog__header {
+  display: grid;
+  gap: 8px;
+  padding-right: 32px;
+}
+
+/* Заголовок — стиль Headline, без uppercase */
+.dialog__title {
+  margin: 0;
+  font-family: 'Golos UI', system-ui, sans-serif;
+  font-size: 2rem;
   line-height: 2.4rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.modal__actions {
+.dialog__description {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.8rem;
+  color: var(--muted-foreground);
+}
+
+.dialog__body {
+  display: grid;
+  gap: 16px;
+}
+
+/* Primary и Secondary — в одну строку снизу */
+.dialog__footer {
   display: flex;
-  gap: 12px;
+  flex-direction: row;
   justify-content: flex-end;
-  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .dialog__footer {
+    flex-direction: column-reverse;
+  }
+}
+
+body.dialog-open {
+  overflow: hidden;
+}
+
+@keyframes dialog-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---------- QR для донатов ---------- */
+
+.qr {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+
+.qr__frame {
+  position: relative;
+  width: 240px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  padding: 12px;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+.qr__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.qr__dots rect {
+  animation: qr-wave 2.4s ease-in-out infinite;
+}
+
+.qr__logo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.qr__logo-inner {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  color: #000000;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+@keyframes qr-wave {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qr__dots rect {
+    animation: none;
+  }
 }
 
 /* ---------- OTP-ввод ---------- */

@@ -216,10 +216,23 @@
     <button type="button" data-action="rename">Переименовать зону</button>
   </div>
 
-  <div id="modal" class="modal" hidden>
-    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="modal-text">
-      <p id="modal-text"></p>
-      <div class="modal__actions">
+  <div id="modal" class="dialog" hidden>
+    <div class="dialog__overlay" data-dialog-close></div>
+    <div class="dialog__content" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-text">
+      <button type="button" class="dialog__close" data-dialog-close aria-label="Закрыть">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+      <div class="dialog__header">
+        <h2 id="modal-title" class="dialog__title">Подтверждение</h2>
+      </div>
+      <div class="dialog__body">
+        <p id="modal-text" class="dialog__description"></p>
+      </div>
+      <div class="dialog__footer">
         <button id="modal-cancel" class="btn-secondary" type="button">Отмена</button>
         <button id="modal-confirm" class="btn-primary" type="button">Удалить</button>
       </div>
@@ -230,6 +243,7 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
+  <script src="dialog.js"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const TOKEN_KEY = 'wt-admin-token';
@@ -368,30 +382,34 @@
       }
     }
 
-    // Модальное подтверждение вместо window.confirm.
+    // Модальное подтверждение на shadcn Dialog.
     let modalResolve = null;
 
     function askConfirm(message) {
       elements.modalText.textContent = message;
-      elements.modal.hidden = false;
+      Dialog.open(elements.modal);
       return new Promise((resolve) => {
         modalResolve = resolve;
       });
     }
 
     function closeModal(result) {
-      elements.modal.hidden = true;
       if (modalResolve) {
-        modalResolve(result);
+        const resolve = modalResolve;
         modalResolve = null;
+        resolve(result);
       }
+      Dialog.close(elements.modal);
     }
 
     elements.modalConfirm.addEventListener('click', () => closeModal(true));
     elements.modalCancel.addEventListener('click', () => closeModal(false));
-    elements.modal.addEventListener('click', (event) => {
-      if (event.target === elements.modal) {
-        closeModal(false);
+    // Esc, крестик и клик по оверлею закрывают диалог через Dialog; обещание нужно завершить.
+    elements.modal.addEventListener('dialog:close', () => {
+      if (modalResolve) {
+        const resolve = modalResolve;
+        modalResolve = null;
+        resolve(false);
       }
     });
 

@@ -42,6 +42,9 @@ public/                 фронтенд (GitHub Pages)
   admin.html            админка: спектакли, брони, залы, редактор схемы
   cancel.html           страница отмены по токену из письма
   style.css             компоненты админки и схемы зала на CSS-переменных
+  dialog.js             модальные окна по анатомии shadcn Dialog (Esc, оверлей, фокус)
+  donate.js             модалка донатов с QR-кодом (адаптация mishanaer/qr)
+  vendor/               qrcode-generator.js — генерация QR без внешних запросов
   tailwind.css          собранные Tailwind-утилиты (генерируется)
   script.js             загрузка афиши
 src/tailwind.css        входной файл Tailwind (@tailwind-директивы)

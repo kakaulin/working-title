@@ -139,36 +139,45 @@
           поддержите нас на любую сумму
         </p>
         <button type="button"
-                class="btn-donate mt-16 inline-flex h-48 items-center justify-center bg-gray-500 px-[40px] text-button-sm font-medium tracking-wide text-ink-primary">
+                data-donate class="btn-donate mt-16 inline-flex h-48 items-center justify-center bg-gray-500 px-[40px] text-button-sm font-medium tracking-wide text-ink-primary">
           поддержать сообщество
         </button>
       </div>
     </div>
   </footer>
 
-  <!-- OTP-модалка -->
-  <div id="otp-modal" class="modal" hidden>
-    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="otp-title">
-      <h2 id="otp-title">Подтверждение брони</h2>
-      <p class="counter">Код отправлен на <strong id="otp-email"></strong></p>
-      <p id="otp-timer" class="timer"></p>
-
-      <div id="otp-container"></div>
-
-      <p id="otp-error" class="alert alert--error" role="status" aria-live="polite" hidden></p>
-
-      <div class="booking__summary">
-        <span></span>
-        <span>
-          <button id="otp-resend" class="btn-secondary" type="button">Запросить новый код</button>
-          <button id="otp-confirm" class="btn-primary" type="button">Подтвердить</button>
-        </span>
+  <!-- OTP-диалог (shadcn Dialog) -->
+  <div id="otp-modal" class="dialog" hidden>
+    <div class="dialog__overlay" data-dialog-close></div>
+    <div class="dialog__content" role="dialog" aria-modal="true" aria-labelledby="otp-title" aria-describedby="otp-desc">
+      <button type="button" class="dialog__close" data-dialog-close aria-label="Закрыть">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+      <div class="dialog__header">
+        <h2 id="otp-title" class="dialog__title">Подтверждение брони</h2>
+        <p id="otp-desc" class="dialog__description">Код отправлен на <strong id="otp-email"></strong></p>
+      </div>
+      <div class="dialog__body">
+        <p id="otp-timer" class="timer"></p>
+        <div id="otp-container"></div>
+        <p id="otp-error" class="alert alert--error" role="status" aria-live="polite" hidden></p>
+      </div>
+      <div class="dialog__footer">
+        <button id="otp-resend" class="btn-secondary" type="button">Запросить новый код</button>
+        <button id="otp-confirm" class="btn-primary" type="button">Подтвердить</button>
       </div>
     </div>
   </div>
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
+  <script src="dialog.js"></script>
+  <script src="vendor/qrcode-generator.js"></script>
+  <script src="donate.js"></script>
   <script src="otp-input.js"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
@@ -604,7 +613,6 @@
     function openOtpModal() {
       elements.modalEmail.textContent = state.email;
       elements.otpError.hidden = true;
-      elements.modal.hidden = false;
 
       if (!state.otp) {
         state.otp = new OtpInput({
@@ -617,19 +625,19 @@
       }
       state.otp.clear();
       state.otp.setDisabled(false);
+      Dialog.open(elements.modal);
       state.otp.focus();
       startResendCooldown(60);
     }
 
     function closeOtpModal() {
-      elements.modal.hidden = true;
+      Dialog.close(elements.modal);
       stopResendCooldown();
     }
 
-    elements.modal.addEventListener('click', (event) => {
-      if (event.target === elements.modal) {
-        closeOtpModal();
-      }
+    // Esc, крестик и клик по оверлею закрывают диалог через Dialog — сбрасываем кулдаун.
+    elements.modal.addEventListener('dialog:close', () => {
+      stopResendCooldown();
     });
 
     function showOtpError(message) {
