@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="tailwind.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
+<body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary lg:h-screen lg:min-h-0 lg:overflow-hidden">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
     <a href="index.html" class="h-64 w-[132px] bg-gray-500" aria-label="Рабочее название — на главную"></a>
     <nav class="flex items-start gap-24 pt-24" aria-label="Основная навигация">
@@ -16,12 +16,12 @@
     </nav>
   </header>
 
-  <main class="flex-1">
-    <section class="relative mx-auto mt-24 w-full max-w-content overflow-hidden px-16 lg:mt-[183px] lg:px-0">
-      <div class="flex h-[560px] w-full items-center justify-center px-24 lg:h-[537px]">
-        <div class="flex w-full max-w-[614px] flex-col items-center gap-24 text-center">
-          <h1 class="font-display text-[56px] font-medium leading-[0.9] text-ink-primary md:text-[96px] lg:text-[128px] lg:leading-[116px]">
-            Мы здесь —<br>театр
+  <main class="flex flex-1 items-center">
+    <section class="relative mx-auto mt-24 w-full max-w-content overflow-hidden px-16 lg:mt-0 lg:px-0">
+      <div class="flex w-full items-center justify-center px-24">
+        <div class="flex w-full max-w-full flex-col items-center gap-24 text-center">
+          <h1 class="whitespace-nowrap font-display text-[clamp(30px,8vw,128px)] font-medium leading-[0.91] text-ink-primary">
+            Мы здесь — театр
           </h1>
           <p class="max-w-[432px] text-center text-lead-md font-medium text-ink-primary">
             «Рабочее название» — это сообщество актёров-любителей, самостоятельно ставящих спектакли в Новосибирске
@@ -35,14 +35,14 @@
     </section>
   </main>
 
-  <footer class="mx-auto mt-48 w-full max-w-content border-t border-line-default px-16 pb-48 pt-24 lg:px-0">
+  <footer class="mx-auto mt-auto w-full max-w-content border-t border-line-default px-16 pb-48 pt-24 lg:px-0">
     <div class="flex flex-wrap items-start gap-48">
       <div class="flex flex-wrap items-start gap-48">
         <div class="w-[280px]">
           <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">Анонсы и новости сообщества</p>
-          <p class="mt-8 text-caption-lg leading-[18px] text-ink-body">
+          <p class="mt-8 text-caption-lg leading-[18px] text-ink-primary">
             Подпишитесь на анонсы спектаклей и других событий. Это один из способов оставаться с нами на связи.
-            <a href="#" class="underline">Политика обработки персональных данных</a>
+            <a href="privacy.html" class="text-ink-body underline transition-colors hover:text-gray-400">Политика обработки персональных данных</a>
           </p>
           <div class="mt-16 flex h-48 w-[280px] items-center border border-line-default bg-surface-default">
             <label for="footer-email" class="sr-only">Ваш имейл</label>
@@ -71,7 +71,7 @@
           <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">рабочее название</p>
           <ul class="mt-8 flex flex-col gap-8 text-caption-lg">
             <li><a href="whats-on.html" class="text-ink-primary hover:text-primary">Афиша</a></li>
-            <li><a href="whats-on.html" class="text-ink-primary hover:text-primary">Спектакли</a></li>
+            
             <li><a href="about.html" class="text-ink-primary hover:text-primary">О нас</a></li>
             <li><a href="#" class="text-ink-primary hover:text-primary">Вступить в сообщество</a></li>
           </ul>

@@ -376,6 +376,60 @@ a {
   white-space: pre-line;
 }
 
+/* ---------- Юридический текст (политика ПДн) ---------- */
+
+.legal {
+  max-width: 800px;
+}
+
+.legal h1 {
+  margin-bottom: 32px;
+}
+
+.legal h2 {
+  margin: 32px 0 12px;
+  font-size: 24px;
+  line-height: 28px;
+  letter-spacing: 0.02em;
+}
+
+.legal p,
+.legal li {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.legal ul {
+  margin: 0 0 16px;
+  padding-left: 24px;
+}
+
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0 24px;
+}
+
+.legal th,
+.legal td {
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.legal th {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+.legal a {
+  color: var(--foreground);
+}
+
 /* ---------- Схема зала ---------- */
 
 .hall {
