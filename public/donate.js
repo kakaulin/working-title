@@ -69,9 +69,6 @@
           <path d="m6 6 12 12" />
         </svg>
       </button>
-      <div class="dialog__header">
-        <h2 id="donate-title" class="dialog__title">Поддержать сообщество</h2>
-      </div>
       <div class="dialog__body">
         <div class="qr">
           <div class="qr__frame">
@@ -84,8 +81,13 @@
               </span>
             </span>
           </div>
-          <p id="donate-text" class="dialog__description">${DONATE_TEXT}</p>
         </div>
+      </div>
+      <div class="dialog__header">
+        <h2 id="donate-title" class="dialog__title">Поддержать сообщество</h2>
+      </div>
+      <div class="dialog__body">
+        <p id="donate-text" class="dialog__description">${DONATE_TEXT}</p>
       </div>
       <div class="dialog__footer">
         <button type="button" class="btn-secondary" data-dialog-close>Закрыть</button>

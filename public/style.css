@@ -443,14 +443,39 @@ a {
   color: var(--foreground);
 }
 
-/* Подписка в футере: иконка move-right */
+/* Подписка в футере: input с кнопкой внутри (shadcn Input + button group) */
+.subscribe {
+  position: relative;
+}
+
 .subscribe-button {
-  color: #d4d4d1;
-  transition: color 0.15s ease;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #aaa9a4;
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.subscribe-button:hover {
+  background: #2b2a29;
 }
 
 .subscribe-button svg {
   display: block;
+}
+
+.subscribe input:focus {
+  border-color: var(--ring);
+  outline: none;
 }
 
 .subscribe:has(input:not(:placeholder-shown)) .subscribe-button {
@@ -1109,7 +1134,8 @@ a {
 .dialog__header {
   display: grid;
   gap: 8px;
-  padding-right: 32px;
+  text-align: center;
+  justify-items: center;
 }
 
 /* Заголовок — стиль Headline, без uppercase */
@@ -1121,6 +1147,7 @@ a {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+  text-align: center;
 }
 
 .dialog__description {
@@ -1128,19 +1155,34 @@ a {
   font-size: 1.4rem;
   line-height: 1.8rem;
   color: var(--muted-foreground);
+  text-align: center;
 }
 
 .dialog__body {
   display: grid;
   gap: 16px;
+  justify-items: center;
+  text-align: center;
 }
 
-/* Primary и Secondary — в одну строку снизу */
+.dialog__body p {
+  text-align: center;
+}
+
+/* Primary и Secondary — одинаковые, в одну строку по центру снизу */
 .dialog__footer {
   display: flex;
   flex-direction: row;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialog__footer .btn-primary,
+.dialog__footer .btn-secondary {
+  height: 48px;
+  padding: 0 32px;
+  font-size: 1.4rem;
 }
 
 @media (max-width: 640px) {
