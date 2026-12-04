@@ -74,7 +74,7 @@ const tokens = {
   fontSize: {
     'heading-h1': ['128px', { lineHeight: '116px' }],
     'heading-h2': ['56px', { lineHeight: '58px' }],
-    'heading-h3': ['24px', { lineHeight: '28px' }],
+    'heading-h3': ['24px', { lineHeight: '28px', letterSpacing: '0.02em' }],
     'headline-sm': ['16px', { lineHeight: '20px' }],
     'headline-md': ['18px', { lineHeight: '22px' }],
     'headline-lg': ['20px', { lineHeight: '24px' }],
@@ -87,17 +87,17 @@ const tokens = {
     'caption-sm': ['10px', { lineHeight: '12px' }],
     'caption-md': ['12px', { lineHeight: '14px' }],
     'caption-lg': ['14px', { lineHeight: '16px' }],
-    'overline-sm': ['12px', { lineHeight: '14px' }],
-    'overline-md': ['16px', { lineHeight: '18px' }],
-    'button-sm': ['12px', { lineHeight: '16px' }],
-    'button-md': ['16px', { lineHeight: '20px' }],
+    'overline-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.016em' }],
+    'overline-md': ['16px', { lineHeight: '18px', letterSpacing: '0.016em' }],
+    'button-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.016em' }],
+    'button-md': ['16px', { lineHeight: '20px', letterSpacing: '0.016em' }],
   },
   fontFamily: {
     sans: ['Golos UI', 'system-ui', 'Segoe UI', 'sans-serif'],
     display: ['Druk Cyr', 'Arial Black', 'sans-serif'],
   },
   maxWidth: { content: '1408px' },
-  letterSpacing: { wide: '1.6px', normal: '0' },
+  letterSpacing: { tight: '-0.01em', normal: '0', wide: '0.016em' },
 };
 
 /** @type {import('tailwindcss').Config} */

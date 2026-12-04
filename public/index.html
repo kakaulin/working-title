@@ -18,21 +18,18 @@
 
   <main class="flex-1">
     <section class="relative mx-auto mt-24 w-full max-w-content overflow-hidden px-16 lg:mt-[183px] lg:px-0">
-      <div class="relative h-[560px] w-full overflow-hidden bg-gray-800 lg:h-[537px]">
-        <img src="images/plays/dick.jpg" alt="" class="absolute inset-0 h-full w-full object-cover opacity-70">
-        <div class="absolute inset-0 flex items-center justify-center px-24">
-          <div class="flex w-full max-w-[614px] flex-col gap-24">
-            <h1 class="font-display text-[56px] font-medium leading-[0.9] text-ink-primary md:text-[96px] lg:text-[128px] lg:leading-[116px]">
-              Мы здесь —<br>театр
-            </h1>
-            <p class="max-w-[432px] text-lead-md text-ink-primary">
-              «Рабочее название» — это сообщество актёров-любителей, самостоятельно ставящих спектакли в Новосибирске
-            </p>
-            <a href="whats-on.html"
-               class="inline-flex h-52 w-[245px] items-center justify-center bg-primary text-button-md font-medium tracking-wide text-ink-on-action hover:brightness-95">
-              смотреть афишу
-            </a>
-          </div>
+      <div class="flex h-[560px] w-full items-center justify-center px-24 lg:h-[537px]">
+        <div class="flex w-full max-w-[614px] flex-col items-center gap-24 text-center">
+          <h1 class="font-display text-[56px] font-medium leading-[0.9] text-ink-primary md:text-[96px] lg:text-[128px] lg:leading-[116px]">
+            Мы здесь —<br>театр
+          </h1>
+          <p class="max-w-[432px] text-center text-lead-md font-medium text-ink-primary">
+            «Рабочее название» — это сообщество актёров-любителей, самостоятельно ставящих спектакли в Новосибирске
+          </p>
+          <a href="whats-on.html"
+             class="inline-flex h-52 items-center justify-center bg-primary px-48 text-button-md font-medium uppercase tracking-wide text-ink-on-action hover:brightness-95">
+            смотреть афишу
+          </a>
         </div>
       </div>
     </section>
@@ -52,8 +49,11 @@
             <input id="footer-email" type="email" autocomplete="email" placeholder="Ваш имейл"
                    class="h-full min-w-0 flex-1 bg-transparent px-16 text-caption-lg text-ink-primary placeholder:text-ink-body focus:outline-none">
             <button type="button" aria-label="Подписаться" class="grid h-full w-[72px] place-items-center bg-gray-500 text-ink-on-action">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M4 12h16M14 6l6 6-6 6" />
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                   class="lucide lucide-move-right" aria-hidden="true">
+                <path d="M18 8L22 12L18 16" />
+                <path d="M2 12H22" />
               </svg>
             </button>
           </div>
@@ -62,8 +62,8 @@
         <div class="pt-0">
           <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">соцсети</p>
           <ul class="mt-8 flex flex-col gap-8 text-caption-lg">
-            <li><a href="#" class="text-ink-primary hover:text-primary">Телеграм</a></li>
-            <li><a href="#" class="text-ink-primary hover:text-primary">Вконтакте</a></li>
+            <li><a href="https://t.me/working_title_theater_community" target="_blank" rel="noopener noreferrer" class="text-ink-primary hover:text-primary">Телеграм</a></li>
+            <li><a href="https://vk.ru/raboch_ts" target="_blank" rel="noopener noreferrer" class="text-ink-primary hover:text-primary">Вконтакте</a></li>
           </ul>
         </div>
 
@@ -78,7 +78,7 @@
         </div>
       </div>
 
-      <div class="w-[280px] md:ml-[188px]">
+      <div class="w-[280px] md:ml-auto">
         <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">донаты</p>
         <p class="mt-8 text-caption-lg leading-[18px] text-ink-primary">
           Наши спектакли бесплатны, но ремонт сцены и реквизит стоят денег. Если вам нравится то, что мы делаем,

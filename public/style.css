@@ -147,6 +147,14 @@ h6,
   font-family: 'Druk Cyr', 'Arial Black', system-ui, sans-serif;
   font-weight: 700;
   letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* По текстовым стилям Figma все кнопки — uppercase. */
+button,
+.btn-primary,
+.btn-secondary {
+  text-transform: uppercase;
 }
 
 button,
@@ -190,6 +198,8 @@ h1 {
 
 h2 {
   font-size: 24px;
+  line-height: 28px;
+  letter-spacing: 0.02em;
   margin: 0 0 16px;
 }
 
@@ -276,7 +286,7 @@ a {
   font: inherit;
   font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.016em;
   cursor: pointer;
   text-decoration: none;
   transition: filter 0.15s ease, transform 0.05s ease;

@@ -14,7 +14,7 @@ function formatDate(iso) {
 
 function createCard(play) {
   const card = document.createElement('article');
-  card.className = 'flex flex-col gap-24 md:flex-row';
+  card.className = 'mx-auto flex w-full max-w-[796px] flex-col gap-24 md:flex-row md:items-start';
 
   const media = document.createElement('div');
   media.className = 'h-[496px] w-full max-w-[334px] shrink-0 overflow-hidden bg-gray-500';
@@ -40,7 +40,7 @@ function createCard(play) {
   const title = document.createElement('a');
   title.href = `play.html?id=${encodeURIComponent(play.id)}`;
   title.className =
-    'mt-8 block font-display text-[40px] font-bold leading-[1.04] text-ink-primary hover:text-primary lg:text-heading-h2';
+    'mt-8 block font-display text-[40px] font-bold uppercase leading-[1.04] text-ink-primary hover:text-primary lg:text-heading-h2';
   title.textContent = play.title;
 
   const description = document.createElement('p');
@@ -48,7 +48,7 @@ function createCard(play) {
   description.textContent = play.description || 'Описание скоро появится';
 
   const when = document.createElement('p');
-  when.className = 'mt-16 text-overline-md font-bold tracking-wide text-ink-primary';
+  when.className = 'mt-16 text-overline-md font-bold uppercase tracking-wide text-ink-primary';
   const time = document.createElement('time');
   time.dateTime = play.start_time_utc;
   time.textContent = formatDate(play.start_time_utc);

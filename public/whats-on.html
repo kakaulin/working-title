@@ -18,7 +18,7 @@
 
   <main class="flex-1">
     <p id="status" class="mx-auto w-full max-w-content px-16 pt-48 text-lead-md text-ink-body lg:px-0">Загружаем афишу…</p>
-    <section id="plays" class="mx-auto mt-48 flex w-full max-w-content flex-col gap-48 px-16 pb-64 lg:px-0" aria-live="polite"></section>
+    <section id="plays" class="mx-auto mt-48 flex w-full max-w-content flex-col items-center gap-48 px-16 pb-64 lg:px-0" aria-live="polite"></section>
   </main>
 
   <footer class="mx-auto mt-auto w-full max-w-content border-t border-line-default px-16 pb-48 pt-24 lg:px-0">
@@ -35,8 +35,11 @@
             <input id="footer-email" type="email" autocomplete="email" placeholder="Ваш имейл"
                    class="h-full min-w-0 flex-1 bg-transparent px-16 text-caption-lg text-ink-primary placeholder:text-ink-body focus:outline-none">
             <button type="button" aria-label="Подписаться" class="grid h-full w-[72px] place-items-center bg-gray-500 text-ink-on-action">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M4 12h16M14 6l6 6-6 6" />
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                   class="lucide lucide-move-right" aria-hidden="true">
+                <path d="M18 8L22 12L18 16" />
+                <path d="M2 12H22" />
               </svg>
             </button>
           </div>
@@ -45,8 +48,8 @@
         <div>
           <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">соцсети</p>
           <ul class="mt-8 flex flex-col gap-8 text-caption-lg">
-            <li><a href="#" class="text-ink-primary hover:text-primary">Телеграм</a></li>
-            <li><a href="#" class="text-ink-primary hover:text-primary">Вконтакте</a></li>
+            <li><a href="https://t.me/working_title_theater_community" target="_blank" rel="noopener noreferrer" class="text-ink-primary hover:text-primary">Телеграм</a></li>
+            <li><a href="https://vk.ru/raboch_ts" target="_blank" rel="noopener noreferrer" class="text-ink-primary hover:text-primary">Вконтакте</a></li>
           </ul>
         </div>
 
@@ -61,7 +64,7 @@
         </div>
       </div>
 
-      <div class="w-[280px] md:ml-[188px]">
+      <div class="w-[280px] md:ml-auto">
         <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">донаты</p>
         <p class="mt-8 text-caption-lg leading-[18px] text-ink-primary">
           Наши спектакли бесплатны, но ремонт сцены и реквизит стоят денег. Если вам нравится то, что мы делаем,

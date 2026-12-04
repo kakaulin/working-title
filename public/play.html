@@ -24,13 +24,13 @@
         </div>
 
         <div class="flex w-full max-w-[621px] flex-col gap-8">
-          <p id="play-meta" class="text-overline-md font-bold tracking-wide text-ink-primary"></p>
+          <p id="play-meta" class="text-overline-md font-bold uppercase tracking-wide text-ink-primary"></p>
           <h1 id="play-title" class="font-display text-[48px] font-medium leading-[0.92] md:text-[96px] lg:text-heading-h1">Загрузка…</h1>
-          <p id="play-description" class="mt-16 text-lead-md text-ink-primary"></p>
+          <p id="play-description" class="mt-16 text-lead-md font-medium text-ink-primary"></p>
         </div>
       </div>
 
-      <p id="play-when" class="mt-48 font-display text-[32px] font-bold leading-[1.04] text-ink-primary md:text-[48px] lg:text-heading-h2"></p>
+      <p id="play-when" class="mt-48 font-display text-[32px] font-bold uppercase leading-[1.04] text-ink-primary md:text-[48px] lg:text-heading-h2"></p>
 
       <section class="mt-24" aria-labelledby="hall-title">
         <h2 id="hall-title" class="sr-only">Схема зала</h2>
@@ -103,8 +103,11 @@
             <input id="footer-email" type="email" autocomplete="email" placeholder="Ваш имейл"
                    class="h-full min-w-0 flex-1 bg-transparent px-16 text-caption-lg text-ink-primary placeholder:text-ink-body focus:outline-none">
             <button type="button" aria-label="Подписаться" class="grid h-full w-[72px] place-items-center bg-gray-500 text-ink-on-action">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M4 12h16M14 6l6 6-6 6" />
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                   class="lucide lucide-move-right" aria-hidden="true">
+                <path d="M18 8L22 12L18 16" />
+                <path d="M2 12H22" />
               </svg>
             </button>
           </div>
@@ -113,8 +116,8 @@
         <div>
           <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">соцсети</p>
           <ul class="mt-8 flex flex-col gap-8 text-caption-lg">
-            <li><a href="#" class="text-ink-primary hover:text-primary">Телеграм</a></li>
-            <li><a href="#" class="text-ink-primary hover:text-primary">Вконтакте</a></li>
+            <li><a href="https://t.me/working_title_theater_community" target="_blank" rel="noopener noreferrer" class="text-ink-primary hover:text-primary">Телеграм</a></li>
+            <li><a href="https://vk.ru/raboch_ts" target="_blank" rel="noopener noreferrer" class="text-ink-primary hover:text-primary">Вконтакте</a></li>
           </ul>
         </div>
 
@@ -129,7 +132,7 @@
         </div>
       </div>
 
-      <div class="w-[280px] md:ml-[188px]">
+      <div class="w-[280px] md:ml-auto">
         <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">донаты</p>
         <p class="mt-8 text-caption-lg leading-[18px] text-ink-primary">
           Наши спектакли бесплатны, но ремонт сцены и реквизит стоят денег. Если вам нравится то, что мы делаем,
