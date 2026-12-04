@@ -82,7 +82,8 @@ async function loadPlays() {
     statusEl.textContent = '';
     grid.append(...plays.map(createCard));
   } catch (error) {
-    statusEl.textContent = `Не удалось загрузить афишу: ${error.message}`;
+    statusEl.textContent = '';
+    if (window.toast) window.toast(`Не удалось загрузить афишу: ${error.message}`, 'error');
   }
 }
 

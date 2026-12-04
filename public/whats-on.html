@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Афиша — Рабочее название</title>
-  <link rel="stylesheet" href="tailwind.css?v=12">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="tailwind.css?v=13">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body class="flex min-h-screen flex-col bg-surface-page font-sans text-ink-primary">
   <header class="mx-auto flex w-full max-w-content items-start justify-between px-16 pt-24 lg:px-0">
@@ -21,16 +21,16 @@
     <section id="plays" class="mx-auto mt-48 flex w-full max-w-content flex-col items-center gap-48 px-16 pb-64 lg:px-0" aria-live="polite"></section>
   </main>
 
-  <footer class="mx-auto mt-auto w-full max-w-content border-t border-line-default px-16 pb-48 pt-24 lg:px-0">
-    <div class="flex flex-wrap items-start gap-48">
-      <div class="flex flex-wrap items-start gap-48">
-        <div class="w-[280px]">
+  <footer class="page-footer mx-auto mt-auto w-full max-w-content border-t border-line-default px-16 pb-48 pt-24 lg:px-0">
+    <div class="footer-row flex flex-wrap items-start gap-48">
+      <div class="footer-group flex flex-wrap items-start gap-48">
+        <div class="footer-block w-[280px]">
           <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">Анонсы и новости сообщества</p>
           <p class="mt-8 text-caption-lg leading-[18px] text-ink-primary">
             Подпишитесь на анонсы спектаклей и других событий. Это один из способов оставаться с нами на связи.
             <a href="privacy.html" class="footer-policy-link">Политика обработки персональных данных</a>
           </p>
-          <div class="input-group mt-16 w-[280px]" data-slot="input-group" role="group">
+          <div class="footer-input input-group mt-16 w-[280px]" data-slot="input-group" role="group">
             <label for="footer-email" class="sr-only">Ваш имейл</label>
             <input id="footer-email" type="email" autocomplete="email" placeholder="Ваш имейл"
                    data-slot="input-group-control" class="input-group__input">
@@ -65,7 +65,7 @@
         </div>
       </div>
 
-      <div class="w-[280px] md:ml-auto">
+      <div class="footer-block w-[280px] md:ml-auto">
         <p class="text-caption-md font-bold uppercase tracking-wide text-ink-body">донаты</p>
         <p class="mt-8 text-caption-lg leading-[18px] text-ink-primary">
           Наши спектакли бесплатны, но ремонт сцены и реквизит стоят денег. Если вам нравится то, что мы делаем,
@@ -81,9 +81,10 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
-  <script src="dialog.js?v=12"></script>
+  <script src="sonner.js"></script>
+  <script src="dialog.js?v=13"></script>
   <script src="vendor/qrcode-generator.js"></script>
-  <script src="donate.js?v=12"></script>
-  <script src="script.js?v=12"></script>
+  <script src="donate.js?v=13"></script>
+  <script src="script.js?v=13"></script>
 </body>
 </html>

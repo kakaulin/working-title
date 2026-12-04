@@ -484,7 +484,7 @@ a {
   color: var(--primary);
 }
 
-/* Фото участников: постоянный primary-оверлей в режиме color */
+/* Фото участников: постоянный primary-оверлей в режиме saturation */
 .team-photo {
   position: relative;
   overflow: hidden;
@@ -503,7 +503,7 @@ a {
   position: absolute;
   inset: 0;
   background: var(--primary);
-  mix-blend-mode: color;
+  mix-blend-mode: saturation;
   pointer-events: none;
 }
 
@@ -1079,17 +1079,18 @@ a {
   display: none;
 }
 
+/* Контекстное меню в стиле shadcn/ui */
 .context-menu {
   position: fixed;
   z-index: 60;
-  min-width: 180px;
+  min-width: 200px;
   display: grid;
   gap: 2px;
-  padding: 6px;
+  padding: 4px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
 }
 
 .context-menu[hidden] {
@@ -1097,23 +1098,255 @@ a {
 }
 
 .context-menu button {
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
   background: transparent;
   color: var(--foreground);
   border: none;
-  border-radius: 6px;
+  border-radius: 4px;
   font: inherit;
+  font-size: 1.4rem;
   text-align: left;
   cursor: pointer;
 }
 
+.context-menu button svg {
+  display: block;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
 .context-menu button:hover {
-  background: var(--secondary);
-  color: var(--primary);
+  background: #2b2a29;
+  color: var(--foreground);
 }
 
 .context-menu button[data-action="delete"]:hover {
   color: var(--destructive);
+}
+
+/* ---------- Sonner-тосты ---------- */
+
+.toast-stack {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
+  font-size: 1.4rem;
+  line-height: 1.8rem;
+  animation: toast-in 0.18s ease-out;
+}
+
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.toast__dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-top: 0.5rem;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  flex-shrink: 0;
+}
+
+.toast--error {
+  border-color: #ff3333;
+}
+
+.toast--error .toast__dot {
+  background: #ff3333;
+}
+
+.toast--success {
+  border-color: #1bd80a;
+}
+
+.toast--success .toast__dot {
+  background: #1bd80a;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------- Date/Time Picker в стиле shadcn ---------- */
+
+.date-picker {
+  position: relative;
+}
+
+.date-picker__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 1.4rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.date-picker__trigger:hover {
+  border-color: #797979;
+}
+
+.date-picker__popover {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
+}
+
+.date-picker__popover[hidden] {
+  display: none;
+}
+
+.date-picker__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 1.4rem;
+  font-weight: 500;
+}
+
+.date-picker__nav {
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--foreground);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.date-picker__nav:hover {
+  background: #2b2a29;
+}
+
+.date-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.date-picker__weekday {
+  padding: 4px 0;
+  color: var(--muted-foreground);
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.date-picker__day {
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--foreground);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.date-picker__day:hover {
+  background: #2b2a29;
+}
+
+.date-picker__day.is-muted {
+  opacity: 0.35;
+}
+
+.date-picker__day.is-selected {
+  background: var(--primary);
+  color: #000000;
+}
+
+.date-picker__time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.date-picker__time input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 1.4rem;
+}
+
+/* Мобильный футер: блоки друг под другом по центру */
+@media (max-width: 767px) {
+  .page-footer .footer-row,
+  .page-footer .footer-group {
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  .page-footer .footer-block {
+    width: 100%;
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .page-footer .footer-block ul {
+    align-items: center;
+  }
+
+  .page-footer .input-group {
+    width: 100%;
+  }
+
+  .page-footer .btn-donate {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ---------- Dialog (анатомия shadcn/ui, без React) ---------- */

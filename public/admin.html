@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Админка — Рабочее название</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header class="site-header">
@@ -76,8 +76,26 @@
               <input id="play-genre" name="genre" type="text" placeholder="комедия">
             </div>
             <div class="field">
-              <label for="play-start">Дата и время</label>
-              <input id="play-start" name="start_time" type="datetime-local" required>
+              <label for="play-start-trigger">Дата и время</label>
+              <div class="date-picker" id="play-start-picker">
+                <button id="play-start-trigger" class="date-picker__trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+                  Выберите дату и время
+                </button>
+                <div class="date-picker__popover" id="play-start-popover" role="dialog" aria-label="Выбор даты и времени" hidden>
+                  <div class="date-picker__head">
+                    <button type="button" class="date-picker__nav" id="dp-prev" aria-label="Предыдущий месяц">←</button>
+                    <span id="dp-month"></span>
+                    <button type="button" class="date-picker__nav" id="dp-next" aria-label="Следующий месяц">→</button>
+                  </div>
+                  <div class="date-picker__grid" id="dp-grid"></div>
+                  <div class="date-picker__time">
+                    <label for="play-start-time" class="sr-only">Время</label>
+                    <input id="play-start-time" type="time" value="19:00">
+                    <button type="button" class="btn-primary" id="dp-apply" style="height: 40px; padding: 0 16px; font-size: 1.3rem;">Готово</button>
+                  </div>
+                </div>
+                <input id="play-start" name="start_time" type="hidden" required>
+              </div>
             </div>
             <div class="field">
               <label for="play-duration">Длительность, мин</label>
@@ -222,10 +240,29 @@
     </section>
   </main>
 
-  <div id="context-menu" class="context-menu" hidden>
-    <button type="button" data-action="delete">Удалить</button>
-    <button type="button" data-action="select">Выбрать несколько</button>
-    <button type="button" data-action="rename">Переименовать зону</button>
+  <div id="context-menu" class="context-menu" role="menu" hidden>
+    <button type="button" role="menuitem" data-action="delete">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" />
+      </svg>
+      Удалить
+    </button>
+    <button type="button" role="menuitem" data-action="select">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 9h6v6H9z" />
+      </svg>
+      Выбрать несколько
+    </button>
+    <button type="button" role="menuitem" data-action="rename">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      </svg>
+      Переименовать зону
+    </button>
   </div>
 
   <div id="modal" class="dialog" hidden>
@@ -255,7 +292,8 @@
 
   <script src="config.js"></script>
   <script src="config.local.js"></script>
-  <script src="dialog.js?v=12"></script>
+  <script src="sonner.js"></script>
+  <script src="dialog.js?v=13"></script>
   <script>
     const API_BASE = window.API_BASE_URL;
     const TOKEN_KEY = 'wt-admin-token';
@@ -345,7 +383,12 @@
 
     /* ---------- инфраструктура ---------- */
 
+    // Ошибки и предупреждения админки показываем тостами сверху по центру.
     function showAlert(element, message, kind) {
+      if (window.toast) {
+        window.toast(message, kind === 'error' ? 'error' : kind === 'success' ? 'success' : 'info');
+        return;
+      }
       element.textContent = message;
       element.className = kind ? `alert alert--${kind}` : 'alert';
       element.hidden = false;
@@ -439,6 +482,124 @@
       ].join('T');
     }
 
+    /* ---------- Date/Time Picker (shadcn-style, без React) ---------- */
+
+    const dp = {
+      trigger: el('play-start-trigger'),
+      popover: el('play-start-popover'),
+      month: el('dp-month'),
+      grid: el('dp-grid'),
+      prev: el('dp-prev'),
+      next: el('dp-next'),
+      time: el('play-start-time'),
+      apply: el('dp-apply'),
+      input: el('play-start'),
+      view: new Date(),
+      selected: null,
+    };
+
+    function dpFormatValue(date) {
+      const pad = (value) => String(value).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+        date.getHours()
+      )}:${pad(date.getMinutes())}`;
+    }
+
+    function dpSyncTrigger() {
+      if (!dp.input.value) {
+        dp.trigger.textContent = 'Выберите дату и время';
+        return;
+      }
+      const date = new Date(dp.input.value);
+      dp.trigger.textContent = date.toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' });
+    }
+
+    function dpRender() {
+      const year = dp.view.getFullYear();
+      const month = dp.view.getMonth();
+      dp.month.textContent = dp.view.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+
+      const first = new Date(year, month, 1);
+      const startOffset = (first.getDay() + 6) % 7;
+      const start = new Date(year, month, 1 - startOffset);
+
+      const nodes = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((day) => {
+        const cell = document.createElement('span');
+        cell.className = 'date-picker__weekday';
+        cell.textContent = day;
+        return cell;
+      });
+
+      for (let index = 0; index < 42; index += 1) {
+        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'date-picker__day';
+        button.textContent = String(day.getDate());
+
+        if (day.getMonth() !== month) button.classList.add('is-muted');
+        if (dp.selected && day.toDateString() === dp.selected.toDateString()) {
+          button.classList.add('is-selected');
+        }
+
+        button.addEventListener('click', () => {
+          dp.selected = day;
+          dpRender();
+        });
+        nodes.push(button);
+      }
+
+      dp.grid.replaceChildren(...nodes);
+    }
+
+    function dpOpen() {
+      if (dp.input.value) {
+        const date = new Date(dp.input.value);
+        dp.selected = date;
+        dp.view = new Date(date.getFullYear(), date.getMonth(), 1);
+        dp.time.value = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+      } else {
+        dp.selected = null;
+        dp.view = new Date();
+      }
+      dpRender();
+      dp.popover.hidden = false;
+      dp.trigger.setAttribute('aria-expanded', 'true');
+    }
+
+    function dpClose() {
+      dp.popover.hidden = true;
+      dp.trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    dp.trigger.addEventListener('click', () => {
+      if (dp.popover.hidden) dpOpen();
+      else dpClose();
+    });
+    dp.prev.addEventListener('click', () => {
+      dp.view = new Date(dp.view.getFullYear(), dp.view.getMonth() - 1, 1);
+      dpRender();
+    });
+    dp.next.addEventListener('click', () => {
+      dp.view = new Date(dp.view.getFullYear(), dp.view.getMonth() + 1, 1);
+      dpRender();
+    });
+    dp.apply.addEventListener('click', () => {
+      const base = dp.selected || new Date();
+      const [hours, minutes] = (dp.time.value || '19:00').split(':').map(Number);
+      const date = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hours, minutes);
+      dp.input.value = dpFormatValue(date);
+      dpSyncTrigger();
+      dpClose();
+    });
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('#play-start-picker')) dpClose();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !dp.popover.hidden) dpClose();
+    });
+    dpSyncTrigger();
+
     function setTab(name) {
       elements.tabs.forEach((tab) => tab.classList.toggle('is-active', tab.dataset.tab === name));
       el('tab-plays').hidden = name !== 'plays';
@@ -504,6 +665,7 @@
       fields.genre.value = play.genre || '';
       fields.description.value = play.description || '';
       fields.start_time.value = toLocalInputValue(play.start_time_utc);
+      dpSyncTrigger();
       fields.duration_minutes.value = String(play.duration_minutes);
       fields.hall_id.value = play.hall_id;
       fields.poster_url.value = play.poster_url || '';
@@ -522,6 +684,8 @@
     function resetPlayForm() {
       state.editingPlayId = null;
       elements.playForm.reset();
+      dp.selected = null;
+      dpSyncTrigger();
       elements.playFormTitle.textContent = 'Новый спектакль';
       elements.playFormMode.textContent = 'Создание';
       elements.scheme.hidden = true;
@@ -1020,7 +1184,7 @@
       const rendered = container.clientWidth || svg.viewBox.baseVal.width;
       const scale = rendered / svg.viewBox.baseVal.width;
       if (!Number.isFinite(scale) || scale <= 0) return;
-      const size = 18 / scale;
+      const size = Math.min(18 / scale, 18);
       svg.querySelectorAll('.seat__number, .grid-zone__label, .hall-zone__label').forEach((node) => {
         node.style.fontSize = `${size}px`;
       });
