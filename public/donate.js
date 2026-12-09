@@ -13,7 +13,7 @@
     <path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z" />
   `;
 
-  const donateUrl = 'https://t.tb.ru/pm_short/608JMi96yLh';
+  const donateUrl = 'https://pay.cloudtips.ru/p/542b104a';
   const iconPath = ICON_PATHS;
 
   function renderQr(value) {

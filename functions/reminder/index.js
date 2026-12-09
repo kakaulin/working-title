@@ -13,7 +13,7 @@ const SITE_TIMEZONE = process.env.SITE_TIMEZONE || 'Asia/Novosibirsk';
 const COMMUNITY_VK = 'https://vk.ru/raboch_ts';
 const COMMUNITY_TG = 'https://t.me/working_title_theater_community';
 // TODO: заменить на настоящую ссылку сбора, пока заглушка.
-const DONATE_URL = 'https://t.tb.ru/pm_short/608JMi96yLh';
+const DONATE_URL = 'https://pay.cloudtips.ru/p/542b104a';
 
 // Одна функция возит оба письма зрителям, чтобы не держать второй таймер:
 // напоминание за сутки и «как вам спектакль?» через 2 часа после начала.
