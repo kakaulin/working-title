@@ -424,15 +424,16 @@ async function updatePlay({ driver, event, id }) {
 
   if (oldStart !== null && oldStart !== newStart) {
     const bookings = await loadConfirmedBookings(driver, id);
-    for (const booking of bookings) {
+    // Одно письмо на адрес, а не на каждое место: бронь из 3 мест не шлёт 3 одинаковых письма.
+    for (const recipient of groupBookingsByEmail(bookings)) {
       try {
         await getTransport().sendMail({
           from: process.env.SMTP_FROM,
-          to: booking.email,
+          to: recipient.email,
           subject: 'Время спектакля изменилось',
-          text: `Здравствуйте, ${booking.firstName || ''}! Время спектакля «${input.title}» изменилось. Старое время: ${formatDateTime(oldStart)}. Новое время: ${formatDateTime(newStart)}.`,
+          text: `Здравствуйте, ${recipient.firstName || ''}! Время спектакля «${input.title}» изменилось. Старое время: ${formatDateTime(oldStart)}. Новое время: ${formatDateTime(newStart)}.`,
           html: renderTemplate('play_changed', {
-            NAME: escapeHtml(booking.firstName || 'гость'),
+            NAME: escapeHtml(recipient.firstName || 'гость'),
             PLAY_TITLE: escapeHtml(input.title),
             OLD_TIME: escapeHtml(formatDateTime(oldStart)),
             NEW_TIME: escapeHtml(formatDateTime(newStart)),
@@ -441,7 +442,7 @@ async function updatePlay({ driver, event, id }) {
         });
         emailed += 1;
       } catch (error) {
-        console.error(`play_changed email failed for ${booking.bookingId}:`, error);
+        console.error(`play_changed email failed for ${recipient.email}:`, error);
       }
     }
   }
@@ -493,21 +494,22 @@ async function deletePlay({ driver, id }) {
   }
 
   let emailed = 0;
-  for (const booking of outcome.confirmed) {
+  // Одно письмо об отмене спектакля на адрес, даже если у зрителя несколько мест.
+  for (const recipient of groupBookingsByEmail(outcome.confirmed)) {
     try {
       await getTransport().sendMail({
         from: process.env.SMTP_FROM,
-        to: booking.email,
+        to: recipient.email,
         subject: 'Спектакль отменён',
-        text: `Здравствуйте, ${booking.firstName || ''}! К сожалению, спектакль «${outcome.title}», на который вы бронировали места, отменён. Приносим свои извинения.`,
+        text: `Здравствуйте, ${recipient.firstName || ''}! К сожалению, спектакль «${outcome.title}», на который вы бронировали места, отменён. Приносим свои извинения.`,
         html: renderTemplate('play_cancelled', {
-          NAME: escapeHtml(booking.firstName || 'гость'),
+          NAME: escapeHtml(recipient.firstName || 'гость'),
           PLAY_TITLE: escapeHtml(outcome.title || ''),
         }),
       });
       emailed += 1;
     } catch (error) {
-      console.error(`play_cancelled email failed for ${booking.bookingId}:`, error);
+      console.error(`play_cancelled email failed for ${recipient.email}:`, error);
     }
   }
 
@@ -1275,6 +1277,18 @@ async function loadConfirmedBookings(driver, playId) {
         })
       ),
   });
+}
+
+function groupBookingsByEmail(bookings) {
+  const recipients = new Map();
+  for (const booking of bookings) {
+    const email = String(booking.email || '').trim().toLowerCase();
+    if (!email || recipients.has(email)) {
+      continue;
+    }
+    recipients.set(email, { email, firstName: booking.firstName || '' });
+  }
+  return [...recipients.values()];
 }
 
 let transport;

@@ -103,6 +103,8 @@ const STATEMENTS = [
         otp_code_hash Utf8,
         otp_expires_at Timestamp,
         otp_attempts Int32 DEFAULT 0,
+        otp_sent_at Timestamp,
+        ticket_sent_at Timestamp,
         reminder_sent_at Timestamp,
         feedback_sent_at Timestamp,
         session_id Utf8,
@@ -112,7 +114,8 @@ const STATEMENTS = [
         INDEX idx_bookings_play_id GLOBAL ON (play_id),
         INDEX idx_bookings_chair_id GLOBAL ON (chair_id),
         INDEX idx_bookings_email GLOBAL ON (email),
-        INDEX idx_bookings_cancel_token GLOBAL ON (cancel_token)
+        INDEX idx_bookings_cancel_token GLOBAL ON (cancel_token),
+        INDEX idx_bookings_status_expiry GLOBAL ON (status, hold_expires_at)
       );`,
   },
 ];

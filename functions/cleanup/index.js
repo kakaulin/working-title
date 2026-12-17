@@ -1,15 +1,18 @@
+const { TypedValues } = require('ydb-sdk');
 const { getDriver } = require('../db');
 
-// Выполняется таймером или вручную. Обе операции — в одной транзакции, иначе счёт разойдётся с тем, что отменили.
+// Таймер раз в 10 минут. WHERE status + hold_expires_at покрыт индексом idx_bookings_status_expiry.
 const SELECT_EXPIRED_HOLDS = `
   SELECT id FROM bookings
   WHERE status = 'HELD' AND hold_expires_at < CurrentUtcTimestamp();
 `;
 
-const CANCEL_EXPIRED_HOLDS = `
+// Точечная отмена по PK вместо UPDATE с полным сканом таблицы.
+const CANCEL_HOLD_BY_ID = `
+  DECLARE $id AS Utf8;
   UPDATE bookings
   SET status = 'CANCELLED', updated_at = CurrentUtcTimestamp()
-  WHERE status = 'HELD' AND hold_expires_at < CurrentUtcTimestamp();
+  WHERE id = $id AND status = 'HELD';
 `;
 
 module.exports.handler = async (event, context) => {
@@ -19,8 +22,10 @@ module.exports.handler = async (event, context) => {
     const cancelled = await driver.queryClient.doTx({
       fn: async (session) => {
         const expired = await readRows(await session.execute({ text: SELECT_EXPIRED_HOLDS }));
-        if (expired.length > 0) {
-          await (await session.execute({ text: CANCEL_EXPIRED_HOLDS })).opFinished;
+        for (const row of expired) {
+          await (
+            await session.execute({ text: CANCEL_HOLD_BY_ID, parameters: { $id: TypedValues.utf8(row.id) } })
+          ).opFinished;
         }
         return expired.length;
       },

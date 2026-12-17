@@ -11,7 +11,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SELECT_BOOKING = `
   DECLARE $id AS Utf8;
   SELECT b.play_id AS play_id, b.status AS status, b.hold_expires_at AS hold_expires_at,
-         b.email AS email, p.title AS play_title
+         b.email AS email, b.otp_sent_at AS otp_sent_at, p.title AS play_title
   FROM bookings AS b
   JOIN plays AS p ON b.play_id = p.id
   WHERE b.id = $id;
@@ -27,10 +27,18 @@ const UPDATE_BOOKING = `
   DECLARE $email AS Utf8;
 
   UPDATE bookings
-  SET otp_code_hash = $hash, otp_expires_at = $expires, otp_attempts = 0,
+  SET otp_code_hash = $hash, otp_expires_at = $expires, otp_attempts = 0, otp_sent_at = $now,
       first_name = $first_name, last_name = $last_name, email = $email, updated_at = $now
   WHERE id = $id;
 `;
+
+const CLEAR_OTP_SENT = `
+  DECLARE $id AS Utf8;
+  UPDATE bookings SET otp_sent_at = NULL WHERE id = $id;
+`;
+
+// Не чаще одного кода в минуту на бронь: защита от дублей при ретраях и спама письмами.
+const OTP_RESEND_COOLDOWN_MS = 55 * 1000;
 
 let transport;
 
@@ -51,19 +59,34 @@ module.exports.handler = async (event, context) => {
       return respond(outcome.error.statusCode, { code: outcome.error.code, message: outcome.error.message });
     }
 
-    // Письмо отправляем после успешной транзакции: код уже сохранён, и при сбое SMTP
-    // пользователь может просто запросить код повторно.
-    await getTransport().sendMail({
-      from: process.env.SMTP_FROM,
-      to: input.email,
-      subject: 'Подтверждение брони',
-      text: `Здравствуйте, ${input.first_name}! Ваш код подтверждения: ${code}. Код действует ${OTP_TTL_MINUTES} минут.`,
-      html: renderTemplate('otp', {
-        NAME: escapeHtml(input.first_name),
-        PLAY_TITLE: escapeHtml(outcome.playTitle),
-        CODE: escapeHtml(code),
-      }),
-    });
+    // Письмо отправляем после успешной транзакции: код уже сохранён. При сбое SMTP
+    // снимаем otp_sent_at, чтобы код можно было запросить сразу, не ожидая минуту.
+    try {
+      await getTransport().sendMail({
+        from: process.env.SMTP_FROM,
+        to: input.email,
+        subject: 'Подтверждение брони',
+        text: `Здравствуйте, ${input.first_name}! Ваш код подтверждения: ${code}. Код действует ${OTP_TTL_MINUTES} минут.`,
+        html: renderTemplate('otp', {
+          NAME: escapeHtml(input.first_name),
+          PLAY_TITLE: escapeHtml(outcome.playTitle),
+          CODE: escapeHtml(code),
+        }),
+      });
+    } catch (error) {
+      for (const bookingId of input.booking_ids) {
+        await driver.queryClient.do({
+          fn: async (session) => {
+            const result = await session.execute({
+              text: CLEAR_OTP_SENT,
+              parameters: { $id: TypedValues.utf8(bookingId) },
+            });
+            await result.opFinished;
+          },
+        });
+      }
+      throw error;
+    }
 
     return respond(200, { sent: true, otp_expires_at: otpExpiresAt.toISOString() });
   } catch (error) {
@@ -91,6 +114,9 @@ async function prepareBookings(session, input, { codeHash, otpExpiresAt, now }) 
     }
     if (!booking.holdExpiresAt || booking.holdExpiresAt.getTime() <= now.getTime()) {
       return failure(410, 'HOLD_EXPIRED', 'Время удержания истекло, выберите места заново');
+    }
+    if (booking.otpSentAt && now.getTime() - new Date(booking.otpSentAt).getTime() < OTP_RESEND_COOLDOWN_MS) {
+      return failure(429, 'OTP_RATE_LIMITED', 'Код уже отправлен. Повторите попытку через минуту.');
     }
 
     bookings.push(booking);

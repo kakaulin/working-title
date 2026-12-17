@@ -17,30 +17,23 @@ const DONATE_URL = 'https://pay.cloudtips.ru/p/542b104a';
 
 // Одна функция возит оба письма зрителям, чтобы не держать второй таймер:
 // напоминание за сутки и «как вам спектакль?» через 2 часа после начала.
-// Таймер раз в 5 минут: окно [now+23ч, now+24ч) ловит каждую бронь один раз.
-const SELECT_REMINDERS = `
+// Таймер раз в 30 минут: окно напоминания [now+23ч, now+24ч) ловит каждую бронь один раз.
+// Сначала берём спектакли по индексу start_time_utc, затем их брони по индексу play_id,
+// чтобы не сканировать всю таблицу bookings на каждом запуске.
+const SELECT_REMINDER_PLAYS = `
   DECLARE $from AS Timestamp;
   DECLARE $to AS Timestamp;
 
-  SELECT b.id AS booking_id,
-         b.email AS email,
-         b.first_name AS first_name,
-         b.cancel_token AS cancel_token,
-         b.play_id AS play_id,
-         b.chair_id AS chair_id,
-         p.title AS title,
-         p.hall_id AS hall_id,
-         p.start_time_utc AS start_time,
-         c.number AS chair_number,
-         c.label AS chair_label
-  FROM bookings AS b
-  JOIN plays AS p ON b.play_id = p.id
-  LEFT JOIN chairs AS c ON b.chair_id = c.id
-  WHERE b.status = 'CONFIRMED'
-    AND b.reminder_sent_at IS NULL
-    AND b.email <> ''
-    AND p.start_time_utc >= $from
-    AND p.start_time_utc < $to;
+  SELECT id, title, hall_id, start_time_utc FROM plays
+  WHERE start_time_utc >= $from AND start_time_utc < $to;
+`;
+
+const SELECT_REMINDER_BOOKINGS = `
+  DECLARE $play_id AS Utf8;
+
+  SELECT id AS booking_id, email, first_name, cancel_token, play_id, chair_id
+  FROM bookings
+  WHERE play_id = $play_id AND status = 'CONFIRMED' AND reminder_sent_at IS NULL AND email <> '';
 `;
 
 const SELECT_HALL = `
@@ -75,23 +68,20 @@ const RELEASE_BOOKING = `
 `;
 
 // Письмо после спектакля: брони с началом в (now-24ч, now-2ч], ещё не отмеченные feedback_sent_at.
-const SELECT_FEEDBACK = `
+const SELECT_FEEDBACK_PLAYS = `
   DECLARE $from AS Timestamp;
   DECLARE $to AS Timestamp;
 
-  SELECT b.id AS booking_id,
-         b.email AS email,
-         b.first_name AS first_name,
-         p.id AS play_id,
-         p.title AS title,
-         p.start_time_utc AS start_time
-  FROM bookings AS b
-  JOIN plays AS p ON b.play_id = p.id
-  WHERE b.status = 'CONFIRMED'
-    AND b.feedback_sent_at IS NULL
-    AND b.email <> ''
-    AND p.start_time_utc >= $from
-    AND p.start_time_utc <= $to;
+  SELECT id, title, hall_id, start_time_utc FROM plays
+  WHERE start_time_utc >= $from AND start_time_utc <= $to;
+`;
+
+const SELECT_FEEDBACK_BOOKINGS = `
+  DECLARE $play_id AS Utf8;
+
+  SELECT id AS booking_id, email, first_name, play_id
+  FROM bookings
+  WHERE play_id = $play_id AND status = 'CONFIRMED' AND feedback_sent_at IS NULL AND email <> '';
 `;
 
 const SELECT_FEEDBACK_CLAIM_STATE = `
@@ -121,19 +111,14 @@ module.exports.handler = async (event, context) => {
     const from = new Date(now.getTime() + WINDOW_START_HOURS * HOUR_MS);
     const to = new Date(now.getTime() + WINDOW_END_HOURS * HOUR_MS);
 
-    const rows = await driver.queryClient.do({
-      fn: async (session) =>
-        readRows(
-          await session.execute({
-            text: SELECT_REMINDERS,
-            parameters: { $from: TypedValues.timestamp(from), $to: TypedValues.timestamp(to) },
-          })
-        ),
-    });
+    const plays = await readPlayWindow(driver, SELECT_REMINDER_PLAYS, from, to);
+    const chairs = await loadChairs(driver, plays);
+    const rows = await loadBookings(driver, plays, SELECT_REMINDER_BOOKINGS, chairs);
 
     const groups = groupByEmailAndPlay(rows);
     let sent = 0;
     const failed = [];
+    const schemeCache = new Map();
 
     for (const group of groups) {
       const bookingIds = group.bookings.map((booking) => booking.bookingId);
@@ -150,15 +135,18 @@ module.exports.handler = async (event, context) => {
           to: group.email,
           subject: 'Ждём вас завтра в театре!',
           text: buildText(group),
-          html: buildHtml(group, await loadScheme(driver, group)),
+          html: buildHtml(group, await loadScheme(driver, group, schemeCache)),
         });
         sent += 1;
       } catch (error) {
         console.error(`reminder failed for ${group.email}:`, error);
         failed.push(`${group.email}: ${error.message}`);
         // Письмо не ушло — снимаем отметку, чтобы следующая попытка отправила его снова.
-        for (const bookingId of bookingIds) {
-          await run(driver, RELEASE_BOOKING, { $id: TypedValues.utf8(bookingId) });
+        // Постоянные 5xx SMTP не повторяем, чтобы не долбить сервер каждые 30 минут.
+        if (!isPermanentMailError(error)) {
+          for (const bookingId of bookingIds) {
+            await run(driver, RELEASE_BOOKING, { $id: TypedValues.utf8(bookingId) });
+          }
         }
       }
     }
@@ -270,11 +258,84 @@ function buildText(group) {
   ].join('\n');
 }
 
-async function loadScheme(driver, group) {
+// Спектакли в окне читаются по индексу idx_plays_start_time_utc.
+async function readPlayWindow(driver, text, from, to) {
+  return driver.queryClient.do({
+    fn: async (session) =>
+      readRows(
+        await session.execute({
+          text,
+          parameters: { $from: TypedValues.timestamp(from), $to: TypedValues.timestamp(to) },
+        })
+      ),
+  });
+}
+
+// Справочник мест зала для подписей в напоминании; один запрос на зал, а не на группу.
+async function loadChairs(driver, plays) {
+  const hallIds = [...new Set(plays.map((play) => play.hallId).filter(Boolean))];
+  const chairs = new Map();
+  if (hallIds.length === 0) {
+    return chairs;
+  }
+  await driver.queryClient.do({
+    fn: async (session) => {
+      for (const hallId of hallIds) {
+        const rows = await readRows(
+          await session.execute({ text: SELECT_HALL_CHAIRS, parameters: { $hall_id: TypedValues.utf8(hallId) } })
+        );
+        for (const chair of rows) {
+          chairs.set(chair.id, chair);
+        }
+      }
+    },
+  });
+  return chairs;
+}
+
+// Брони читаются по индексу idx_bookings_play_id — только для спектаклей из окна.
+async function loadBookings(driver, plays, text, chairs) {
+  if (plays.length === 0) {
+    return [];
+  }
+  return driver.queryClient.do({
+    fn: async (session) => {
+      const rows = [];
+      for (const play of plays) {
+        const bookings = await readRows(
+          await session.execute({ text, parameters: { $play_id: TypedValues.utf8(play.id) } })
+        );
+        for (const booking of bookings) {
+          const chair = chairs ? chairs.get(booking.chairId) : null;
+          rows.push({
+            ...booking,
+            playId: play.id,
+            title: play.title,
+            hallId: play.hallId,
+            startTime: play.startTimeUtc,
+            chairLabel: chair ? chair.label : null,
+            chairNumber: chair ? Number(chair.number) : null,
+          });
+        }
+      }
+      return rows;
+    },
+  });
+}
+
+function isPermanentMailError(error) {
+  const code = error && error.responseCode;
+  return typeof code === 'number' && code >= 500 && code < 600;
+}
+
+async function loadScheme(driver, group, cache) {
   if (!group.hallId) {
     return null;
   }
-  return driver.queryClient.do({
+  if (cache && cache.has(group.hallId)) {
+    return cache.get(group.hallId);
+  }
+  const promise = driver.queryClient.do({
     fn: async (session) => {
       const [hall] = await readRows(
         await session.execute({ text: SELECT_HALL, parameters: { $hall_id: TypedValues.utf8(group.hallId) } })
@@ -291,6 +352,10 @@ async function loadScheme(driver, group) {
       return { hall, zones, chairs };
     },
   });
+  if (cache) {
+    cache.set(group.hallId, promise);
+  }
+  return promise;
 }
 
 function buildHtml(group, scheme) {
@@ -313,15 +378,8 @@ async function sendFeedback(driver, now) {
   const from = new Date(now.getTime() - FEEDBACK_MAX_HOURS * HOUR_MS);
   const to = new Date(now.getTime() - FEEDBACK_AFTER_HOURS * HOUR_MS);
 
-  const rows = await driver.queryClient.do({
-    fn: async (session) =>
-      readRows(
-        await session.execute({
-          text: SELECT_FEEDBACK,
-          parameters: { $from: TypedValues.timestamp(from), $to: TypedValues.timestamp(to) },
-        })
-      ),
-  });
+  const plays = await readPlayWindow(driver, SELECT_FEEDBACK_PLAYS, from, to);
+  const rows = await loadBookings(driver, plays, SELECT_FEEDBACK_BOOKINGS, null);
 
   const groups = groupByEmailAndPlay(rows);
   let sent = 0;
@@ -348,8 +406,10 @@ async function sendFeedback(driver, now) {
       console.error(`feedback failed for ${group.email}:`, error);
       failed.push(`${group.email}: ${error.message}`);
       // Письмо не ушло — снимаем отметку, чтобы следующая попытка отправила его снова.
-      for (const bookingId of bookingIds) {
-        await run(driver, RELEASE_FEEDBACK, { $id: TypedValues.utf8(bookingId) });
+      if (!isPermanentMailError(error)) {
+        for (const bookingId of bookingIds) {
+          await run(driver, RELEASE_FEEDBACK, { $id: TypedValues.utf8(bookingId) });
+        }
       }
     }
   }

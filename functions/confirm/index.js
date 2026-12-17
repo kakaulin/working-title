@@ -82,6 +82,22 @@ const CONFIRM_BOOKING = `
   WHERE id = $id;
 `;
 
+// Флаг ticket_sent_at — страховка от повторной отправки билета даже при параллельном вызове.
+const SELECT_TICKET_STATE = `
+  DECLARE $id AS Utf8;
+  SELECT ticket_sent_at AS sent_at FROM bookings WHERE id = $id;
+`;
+
+const CLAIM_TICKET = `
+  DECLARE $id AS Utf8;
+  UPDATE bookings SET ticket_sent_at = CurrentUtcTimestamp() WHERE id = $id AND ticket_sent_at IS NULL;
+`;
+
+const RELEASE_TICKET = `
+  DECLARE $id AS Utf8;
+  UPDATE bookings SET ticket_sent_at = NULL WHERE id = $id;
+`;
+
 module.exports.handler = async (event, context) => {
   try {
     const input = parseInput(event);
@@ -311,22 +327,69 @@ async function sendTicketEmail(driver, input, confirmedBookings = []) {
   const seatsTable = buildSeatsTable(data.hall, data.zones, data.chairs, data.bookedChairIds);
   const start = new Date(data.play.startTime);
 
-  await getTransport().sendMail({
-    from: process.env.SMTP_FROM,
-    to: input.email,
-    subject: 'Ваш билет',
-    text:
-      `Здравствуйте! Ваш билет на спектакль «${data.play.title}»: ` +
-      `${formatDate(start)}, ${formatTime(start)}. Места указаны на схеме в письме.`,
-    html: renderTemplate('ticket', {
-      NAME: escapeHtml(data.play.firstName || 'гость'),
-      PLAY_TITLE: escapeHtml(data.play.title),
-      DATE: escapeHtml(formatDate(start)),
-      TIME: escapeHtml(formatTime(start)),
-      HALL: escapeHtml(hallLabel(data.hall)),
-      SEATS_TABLE: seatsTable,
-      CANCEL_LINK: escapeHtml(cancelLink),
-    }),
+  const claim = await claimTicket(driver, input.booking_ids);
+  if (!claim.claimed) {
+    return;
+  }
+
+  try {
+    await getTransport().sendMail({
+      from: process.env.SMTP_FROM,
+      to: input.email,
+      subject: 'Ваш билет',
+      text:
+        `Здравствуйте! Ваш билет на спектакль «${data.play.title}»: ` +
+        `${formatDate(start)}, ${formatTime(start)}. Места указаны на схеме в письме.`,
+      html: renderTemplate('ticket', {
+        NAME: escapeHtml(data.play.firstName || 'гость'),
+        PLAY_TITLE: escapeHtml(data.play.title),
+        DATE: escapeHtml(formatDate(start)),
+        TIME: escapeHtml(formatTime(start)),
+        HALL: escapeHtml(hallLabel(data.hall)),
+        SEATS_TABLE: seatsTable,
+        CANCEL_LINK: escapeHtml(cancelLink),
+      }),
+    });
+  } catch (error) {
+    // SMTP не принял письмо — снимаем флаг, чтобы билет можно было отправить повторно.
+    for (const bookingId of input.booking_ids) {
+      await driver.queryClient.do({
+        fn: async (session) => {
+          const result = await session.execute({
+            text: RELEASE_TICKET,
+            parameters: { $id: TypedValues.utf8(bookingId) },
+          });
+          await result.opFinished;
+        },
+      });
+    }
+    throw error;
+  }
+}
+
+async function claimTicket(driver, bookingIds) {
+  return driver.queryClient.doTx({
+    fn: async (session) => {
+      for (const bookingId of bookingIds) {
+        const [row] = await readRows(
+          await session.execute({
+            text: SELECT_TICKET_STATE,
+            parameters: { $id: TypedValues.utf8(bookingId) },
+          })
+        );
+        if (!row || row.sentAt) {
+          return { claimed: false };
+        }
+      }
+      for (const bookingId of bookingIds) {
+        const result = await session.execute({
+          text: CLAIM_TICKET,
+          parameters: { $id: TypedValues.utf8(bookingId) },
+        });
+        await result.opFinished;
+      }
+      return { claimed: true };
+    },
   });
 }
 
